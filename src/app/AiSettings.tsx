@@ -9,6 +9,8 @@ import { Group, btn } from "./Settings";
 import { Icon } from "../components/Icon";
 import { Help } from "../components/Tip";
 import { openExternal } from "../lib/openExternal";
+import { IS_ANDROID } from "../lib/platform";
+import { ClaudeLogin } from "./ClaudeLogin";
 
 /** AI 조수 설정 — **어떤 엔진으로 도는가**가 먼저다 (스튜디오 `SettingsPanel` 의 구성 참고).
  *
@@ -345,6 +347,7 @@ export function AiSettings() {
               );
             })}
           </div>
+          {IS_ANDROID && <ClaudeLogin />}
           {/* ★CLI 도 모델·추론 강도를 고른다 (사용자 지적 2026-08-08).
               비우면 안 넘기고 CLI 기본값을 쓴다 — 값을 우리가 정하지 않는다 */}
           <Line label={t("settings.llmModel")}>

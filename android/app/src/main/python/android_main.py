@@ -57,8 +57,9 @@ class _Tee:
         return getattr(self.a, name)
 
 
-def prepare(inner: str, data: str, key: str) -> int:
-    """환경을 깔고 쓸 포트를 돌려준다 (빠르다). 무거운 import 는 `serve()` 에서."""
+def prepare(inner: str, data: str, key: str, libdir: str, home: str) -> int:
+    """환경을 깔고 쓸 포트를 돌려준다 (빠르다). 무거운 import 는 `serve()` 에서.
+    `libdir` = APK 네이티브 폴더(실행 가능한 유일한 자리), `home` = 앱 내부 저장소(CLI 로그인이 사는 곳)."""
     os.environ["PEROPIX_KEY"] = key
     os.environ["PEROPIX_DATA_DIR"] = data
     os.environ["PYTHONUTF8"] = "1"
@@ -79,6 +80,11 @@ def prepare(inner: str, data: str, key: str) -> int:
     _SOCK = bind_port()
     port = _SOCK.getsockname()[1]
     _ARGS[:] = ["server.py", "--port", str(port)]
+
+    # ★Claude Code CLI 가 APK 에 실려 있으면 켠다 (`claude_cli.py`). 서버를 읽기 전에 — 실행 자리를 바꿔 끼운다
+    import claude_cli
+
+    claude_cli.setup(libdir, home)
     return port
 
 
@@ -110,5 +116,7 @@ def serve() -> None:
 
     sys.argv = list(_ARGS)
     import server
+    import claude_cli
 
+    claude_cli.install(server, _SOCK.getsockname()[1])
     server.main()

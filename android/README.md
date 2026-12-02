@@ -33,8 +33,23 @@
 `android/peropix-release.jks` (깃에 안 올라간다 — **잃으면 같은 앱 위로 업데이트 설치가 안 되니 백업**).
 없으면 디버그 열쇠로 서명된다.
 
+## Claude Code CLI 조수 (선택)
+
+`fetch-claude.ps1` 로 받아 두고 `local.properties` 에 `claude.dir=…` 를 적으면 APK 에 실린다 (APK +150MB, 설치 뒤 388MB).
+설정 ▸ AI 조수 ▸ 로컬 CLI ▸ **Claude Code 로그인** 으로 기기 안에서 로그인한다 (`claude auth login` · 브라우저 · 코드).
+
+| 막힌 것 | 푼 방법 (`python/claude_cli.py`) |
+|---|---|
+| npm 판도 이제 네이티브(Bun) 실행 파일뿐이고 musl·glibc 용이다 | Alpine 의 musl 로더(`libldmusl.so`)로 띄운다 |
+| 앱은 제 데이터 폴더의 파일을 exec 못 한다 (W^X) | 둘 다 APK 네이티브 폴더에 싣는다 (`useLegacyPackaging`) |
+| musl 은 `/etc/resolv.conf` 가 없어 이름을 못 푼다 | `HTTPS_PROXY` = 기기 안 CONNECT 프록시 (`connect_proxy.py`, 443 만) |
+| 도구 다리가 `python mcp_stdio.py` 인데 python 실행 파일이 없다 | 같은 `mcp_stdio.handle()` 을 백엔드 `/mcp` (HTTP MCP) 로 |
+
+한계: 로더 밑에서 돌아 `process.execPath` 가 로더를 가리킨다 — CLI 가 저 자신을 다시 띄우는 기능은 안 될 수 있다.
+HTTP MCP 는 stdio 보다 유휴 한계가 짧아, 사람 승인을 오래 기다리는 도구는 끊길 수 있다.
+
 ## 안 되는 것
 
 - 업데이트 확인 (APK 를 다시 깔아 올린다)
 - 「폴더 열기」·폴더 고르기 (탐색기가 없다)
-- Claude Code / Codex CLI 조수 (바깥 실행 파일). API 키로 쓰는 조수는 된다.
+- Codex CLI 조수 (아직 안 붙였다)

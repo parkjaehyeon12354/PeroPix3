@@ -130,8 +130,11 @@ public class MainActivity extends Activity {
                     new SecureRandom().nextBytes(k);
                     StringBuilder key = new StringBuilder();
                     for (byte b : k) key.append(String.format("%02x", b));
+                    // home = 앱 내부 저장소 — Claude Code 로그인(~/.claude)이 산다. 외부 앱 폴더보다 더 닫혀 있다
+                    File home = new File(getFilesDir(), "home");
+                    home.mkdirs();
                     int port = m.callAttr("prepare", inner.getAbsolutePath(), data.getAbsolutePath(),
-                            key.toString()).toInt();
+                            key.toString(), getApplicationInfo().nativeLibraryDir, home.getAbsolutePath()).toInt();
                     origin = "http://127.0.0.1:" + port;
                     api = origin + "/k/" + key;
                     new Thread(null, () -> {
