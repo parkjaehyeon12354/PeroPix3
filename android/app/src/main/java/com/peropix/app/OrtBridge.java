@@ -24,10 +24,7 @@ public final class OrtBridge {
     public static OrtSession open(String path) throws OrtException {
         OrtSession.SessionOptions so = new OrtSession.SessionOptions();
         so.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR);
-        try {
-            so.addXnnpack(Collections.emptyMap());   // ARM CPU 가속 — 없으면 기본 CPU
-        } catch (Exception ignored) {
-        }
+        // ★XNNPACK 은 붙이지 않는다 — 검열 모델(동적 입력)에서 run 이 네이티브로 죽었다 (탭 S10 울트라 실측)
         return ENV.createSession(path, so);
     }
 
