@@ -26,6 +26,9 @@ def bind_port(want: int = 8770) -> socket.socket:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", p))
+            # ★바로 듣는다 — 묶기만 한 소켓은 SO_REUSEADDR 를 켠 다른 앱이 같은 포트에 함께 묶을 수 있다.
+            #   듣는 소켓이 있으면 아무도 못 묶는다. import 동안 온 연결은 대기열에 있다가 uvicorn 이 받는다
+            s.listen(128)
             return s
         except OSError:
             s.close()
