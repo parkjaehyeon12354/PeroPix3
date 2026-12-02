@@ -1,4 +1,4 @@
-# 실행: python -I android/check_pil_webp.py android/app/src/main/python   (데스크톱 Pillow + piexif 필요)
+# 실행: python -I android/check_pil_webp.py android/app/src/main/python   (Pillow==11.0.0 + piexif — 탭의 Chaquopy 와 같은 판이어야 mmap 길까지 잡는다)
 """pil_webp 자체 점검 — 데스크톱 Pillow 의 진짜 libwebp 를 안드로이드 코덱 자리에 꽂아 돌린다."""
 import io, sys
 sys.path.insert(0, sys.argv[1])
@@ -36,4 +36,11 @@ for lossless in (True, False):
 # 3) 알파 없는 그림은 RGB 로 열린다
 buf = io.BytesIO(); src.convert("RGB").save(buf, "WEBP", quality=80); o = Image.open(io.BytesIO(buf.getvalue()))
 assert o.mode == "RGB", o.mode; o.convert("RGBA").tobytes(); print("ok rgb", buf.getvalue()[12:16])
+# 4) **파일에서** 연 투명 WebP 로 썸네일 — Pillow 가 원본 파일을 mmap 하려 드는 길 (탭에서 이것으로 깨졌다)
+import os, tempfile
+big = Image.new("RGBA", (832, 1216), (10, 200, 30, 200))
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "t.webp"); big.save(p, "WEBP", lossless=True)
+    o = Image.open(p); o.thumbnail((256, 256)); assert o.size[1] == 256 and o.mode == "RGBA"
+    print("ok file rgba thumbnail", o.size)
 print("ALL OK")

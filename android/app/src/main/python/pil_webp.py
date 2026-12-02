@@ -66,6 +66,10 @@ class WebPImageFile(ImageFile.ImageFile):
         # ★풀린 픽셀을 Pillow 의 raw 디코더로 넘긴다 — 나머지(load·convert·crop)는 평소대로 돈다
         self.fp = io.BytesIO(bytes(px))
         self.tile = [("raw", (0, 0) + self._size, 0, ("RGBA" if alpha else "RGBX", 0, 1))]
+        # ★★파일 이름을 지운다 (탭 실측: 투명 WebP 썸네일이 「buffer is not large enough」로 깨졌다). 파일에서 열었고
+        #   raw 모드가 그림 모드와 같으면(RGBA) Pillow 가 **원본 파일을 mmap** 해 풀린 픽셀로 읽으려 드는데, 원본은
+        #   압축된 WebP 라 크기가 안 맞는다. 이름이 비면 위의 BytesIO 를 읽는다. (점검이 BytesIO 로 열어 못 잡았다)
+        self.filename = ""
 
 
 def _save(im: Image.Image, fp, filename) -> None:
