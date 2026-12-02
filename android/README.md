@@ -9,7 +9,8 @@
 | Tauri 창 (`src-tauri/`) | `MainActivity` 의 WebView |
 | 임베드 파이썬 + `backend/server.py` | Chaquopy 파이썬 3.13 + **같은** `backend/` (`python/android_main.py` 가 띄운다) |
 | `onnxruntime` (검열·태거) | 자바 onnxruntime-android (`OrtBridge.java` + `python/onnxruntime/` 대역) |
-| pydantic v2 | pydantic v1 (pydantic-core 는 안드로이드 휠이 없다) |
+| pydantic v2 | pydantic v1 (pydantic-core 는 안드로이드 휠이 없다 — `model_dump`·`model_copy` 만 잇는다) |
+| Pillow 의 WebP (libwebp) | 안드로이드 코덱 (`WebpBridge.java` + `python/pil_webp.py`, 점검: `check_pil_webp.py`) |
 | 실행 파일 옆 폴더 | 앱 전용 폴더 `Android/data/com.peropix.app/files` |
 
 - 화면 파일(`dist/`)은 웹뷰가 APK 자산에서 바로 읽고, `/k/<열쇠>/…` 만 기기 안 백엔드(127.0.0.1)로 간다.
