@@ -1,18 +1,19 @@
 package com.peropix.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Insets;
-import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.provider.Settings;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -55,6 +56,8 @@ import java.util.Set;
  * 껍데기 — 데스크톱의 Tauri(`src-tauri`)가 하던 일을 한다.
  * 파이썬 백엔드(Chaquopy)를 띄우고, 화면(`dist/` → assets/ui)을 웹뷰에 같은 오리진(127.0.0.1)으로 내준다.
  * ★화면 파일은 웹뷰가 자산에서 바로 읽는다(`shouldInterceptRequest`). `/k/<열쇠>/…` 만 진짜 서버로 간다.
+ * ★★데이터는 **앱 전용 폴더**에만 둔다 — 토큰(`data/secrets.json`)과 백엔드가 실행하는 플러그인(`plugins/`)이
+ *   그 안에 있다. 공용 저장소에 두면 다른 앱이 읽거나 코드를 심을 수 있다. 갤러리에는 사본만 내보낸다.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "PeroPix";
@@ -67,9 +70,9 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private TextView splash;
+    private File data;
     private final Set<String> ui = new HashSet<>();
     private ValueCallback<Uri[]> fileCb;
-    private boolean askingStorage;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -94,12 +97,13 @@ public class MainActivity extends Activity {
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
 
+        // Android/data/com.peropix.app/files — 다른 앱은 못 읽고, PC 에 USB 로 꽂으면 보인다
+        data = getExternalFilesDir(null);
         indexUi("ui");
         setupWeb();
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> moveTaskToBack(true));
-        if (prefs().getString("data", null) != null) boot();
-        else askStorage();
+        boot();
     }
 
     @Override
@@ -107,47 +111,8 @@ public class MainActivity extends Activity {
         moveTaskToBack(true); // ★끄지 않는다 — 큐가 돌고 있을 수 있다. 끄려면 알림의 「종료」
     }
 
-    // ── 저장 위치 ─────────────────────────────────────────────
     private SharedPreferences prefs() {
         return getSharedPreferences("peropix", MODE_PRIVATE);
-    }
-
-    private static File publicDir() {
-        return new File(Environment.getExternalStorageDirectory(), "PeroPix");
-    }
-
-    private void useDir(File d) {
-        prefs().edit().putString("data", d.getAbsolutePath()).apply();
-        boot();
-    }
-
-    /** 처음 한 번 — 내장 메모리 `/PeroPix` (갤러리·내 파일에서 보인다) 또는 앱 전용 폴더 */
-    private void askStorage() {
-        if (Environment.isExternalStorageManager()) {
-            useDir(publicDir());
-            return;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("저장 위치")
-                .setMessage("그림과 작업물을 내장 메모리의 PeroPix 폴더에 두면 갤러리·내 파일에서 바로 보입니다.\n"
-                        + "그러려면 '모든 파일 접근' 권한이 필요합니다.")
-                .setCancelable(false)
-                .setPositiveButton("권한 주기", (d, w) -> {
-                    askingStorage = true;
-                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:" + getPackageName())));
-                })
-                .setNegativeButton("앱 안에만 저장", (d, w) -> useDir(getExternalFilesDir(null)))
-                .show();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (askingStorage) {
-            askingStorage = false;
-            askStorage();
-        }
     }
 
     // ── 백엔드 ───────────────────────────────────────────────
@@ -157,9 +122,6 @@ public class MainActivity extends Activity {
             try {
                 if (!started) {
                     started = true;
-                    String data = prefs().getString("data", null);
-                    new File(data, "data").mkdirs();
-                    new File(data, "data/.nomedia").createNewFile(); // 썸네일·캐시가 갤러리에 안 뜨게
                     File inner = new File(getFilesDir(), "inner");
                     extract(inner);
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
@@ -168,7 +130,8 @@ public class MainActivity extends Activity {
                     new SecureRandom().nextBytes(k);
                     StringBuilder key = new StringBuilder();
                     for (byte b : k) key.append(String.format("%02x", b));
-                    int port = m.callAttr("prepare", inner.getAbsolutePath(), data, key.toString()).toInt();
+                    int port = m.callAttr("prepare", inner.getAbsolutePath(), data.getAbsolutePath(),
+                            key.toString()).toInt();
                     origin = "http://127.0.0.1:" + port;
                     api = origin + "/k/" + key;
                     new Thread(null, () -> {
@@ -185,8 +148,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> web.loadUrl(origin + "/index.html"));
             } catch (Throwable e) {
                 Log.e(TAG, "boot", e);
-                String msg = "백엔드를 띄우지 못했습니다\n\n" + e + "\n\n로그: "
-                        + prefs().getString("data", "") + "/logs/peropix.log";
+                String msg = "백엔드를 띄우지 못했습니다\n\n" + e + "\n\n로그: " + data + "/logs/peropix.log";
                 runOnUiThread(() -> {
                     splash.setVisibility(View.VISIBLE);
                     splash.setText(msg);
@@ -290,7 +252,9 @@ public class MainActivity extends Activity {
     }
 
     private void setupWeb() {
-        WebView.setWebContentsDebuggingEnabled(true); // PC 크롬 chrome://inspect 로 들여다볼 수 있게
+        // PC 크롬 chrome://inspect 는 디버그 빌드에서만 — 붙으면 열쇠·토큰이 다 보인다
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+            WebView.setWebContentsDebuggingEnabled(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -373,17 +337,17 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
+    protected void onActivityResult(int req, int res, Intent result) {
+        super.onActivityResult(req, res, result);
         if (req != REQ_FILE || fileCb == null) return;
         Uri[] out = null;
-        if (res == RESULT_OK && data != null) {
-            ClipData clip = data.getClipData();
+        if (res == RESULT_OK && result != null) {
+            ClipData clip = result.getClipData();
             if (clip != null) {
                 out = new Uri[clip.getItemCount()];
                 for (int i = 0; i < out.length; i++) out[i] = clip.getItemAt(i).getUri();
-            } else if (data.getData() != null) {
-                out = new Uri[]{data.getData()};
+            } else if (result.getData() != null) {
+                out = new Uri[]{result.getData()};
             }
         }
         fileCb.onReceiveValue(out);
@@ -391,33 +355,48 @@ public class MainActivity extends Activity {
     }
 
     // ── 갤러리 ───────────────────────────────────────────────
-    /** 화면을 떠날 때 새 그림을 미디어 저장소에 알린다 — 그래야 갤러리 앱에 뜬다 (`/PeroPix` 를 쓸 때만) */
+    /** 화면을 떠날 때 앱에서 **골라 둔 그림**(`gallery/`)의 사본을 사진/PeroPix 로 — 기기 갤러리에 뜬다.
+     *  ★생성물 전부가 아니라 고른 것만이다: 전부 내보내면 용량이 두 배가 되고 버린 그림까지 갤러리에 쌓인다.
+     *  ★보관할 때 mtime 을 「지금」으로 찍는다 (`keep.py`) — 그래서 지난번 이후의 것만 고르면 된다. */
     @Override
     protected void onStop() {
         super.onStop();
-        String d = prefs().getString("data", null);
-        if (d == null || !d.equals(publicDir().getAbsolutePath())) return;
-        long since = prefs().getLong("scanned", 0);
-        prefs().edit().putLong("scanned", System.currentTimeMillis()).apply();
+        long since = prefs().getLong("exported", 0);
+        prefs().edit().putLong("exported", System.currentTimeMillis()).apply();
         new Thread(() -> {
-            List<String> paths = new ArrayList<>();
-            collect(new File(d, "workspaces"), since, paths, false);
-            collect(new File(d, "gallery"), since, paths, true);
-            if (!paths.isEmpty())
-                MediaScannerConnection.scanFile(getApplicationContext(), paths.toArray(new String[0]), null, null);
-        }, "peropix-scan").start();
+            List<File> files = new ArrayList<>();
+            collect(new File(data, "gallery"), since, files);
+            for (File f : files) export(f);
+        }, "peropix-export").start();
     }
 
-    /** 생성물(`output/`)과 골라 둔 그림(`gallery/`)만 — 작업 중간물·숨은 폴더는 뺀다 */
-    private static void collect(File dir, long since, List<String> out, boolean take) {
+    private static void collect(File dir, long since, List<File> out) {
         File[] kids = dir.listFiles();
         if (kids == null) return;
         for (File f : kids) {
-            String n = f.getName();
-            if (n.startsWith(".")) continue;
-            if (f.isDirectory()) collect(f, since, out, take || n.equals("output"));
-            else if (take && f.lastModified() > since && n.matches("(?i).+\\.(png|jpe?g|webp)$"))
-                out.add(f.getAbsolutePath());
+            if (f.getName().startsWith(".")) continue;
+            if (f.isDirectory()) collect(f, since, out);
+            else if (f.lastModified() > since && f.getName().matches("(?i).+\\.(png|jpe?g|webp)$")) out.add(f);
+        }
+    }
+
+    private void export(File f) {
+        ContentResolver cr = getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, f.getName());
+        v.put(MediaStore.Images.Media.MIME_TYPE, mime(f.getName()));
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/PeroPix");
+        v.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri u = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        if (u == null) return;
+        try (OutputStream out = cr.openOutputStream(u)) {
+            Files.copy(f.toPath(), out);
+            v.clear();
+            v.put(MediaStore.Images.Media.IS_PENDING, 0);
+            cr.update(u, v, null, null);
+        } catch (IOException e) {
+            Log.w(TAG, "export " + f, e);
+            cr.delete(u, null, null);
         }
     }
 }

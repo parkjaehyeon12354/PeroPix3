@@ -11,21 +11,22 @@ import socket
 import sys
 
 _ARGS: list[str] = []
+_SOCK: socket.socket | None = None
 
 
-def pick_port(want: int = 8770) -> int:
+def bind_port(want: int = 8770) -> socket.socket:
     """★포트는 **되도록 고정**한다 — 웹뷰의 localStorage·IndexedDB 는 오리진(포트 포함)마다 따로라,
-    켤 때마다 바뀌면 화면 설정이 매번 날아간다. 막혀 있을 때만 빈 포트로 간다."""
+    켤 때마다 바뀌면 화면 설정이 매번 날아간다. 막혀 있을 때만 빈 포트로 간다.
+    ★★잡은 소켓을 **놓지 않고** uvicorn 에 그대로 넘긴다 (`serve`). 골라 두고 놓으면 무거운 import 가 도는
+      몇 초 사이에 다른 앱이 그 포트를 채 가 백엔드 행세를 할 수 있다 — 화면이 토큰을 그쪽으로 보낸다."""
     for p in (want, 0):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             s.bind(("127.0.0.1", p))
-            return s.getsockname()[1]
+            return s
         except OSError:
-            continue
-        finally:
             s.close()
-    return want
+    raise OSError("포트를 잡지 못했습니다")
 
 
 class _Tee:
@@ -68,7 +69,9 @@ def prepare(inner: str, data: str, key: str) -> int:
     sys.stdout = _Tee(sys.stdout, f)
     sys.stderr = _Tee(sys.stderr, f)
 
-    port = pick_port()
+    global _SOCK
+    _SOCK = bind_port()
+    port = _SOCK.getsockname()[1]
     _ARGS[:] = ["server.py", "--port", str(port)]
     return port
 
@@ -81,6 +84,16 @@ def serve() -> None:
 
     if not hasattr(BaseModel, "model_dump"):
         BaseModel.model_dump = BaseModel.dict
+
+    # ★`server.main()` 은 `uvicorn.run(app, host=, port=)` 로 스스로 잡으려 한다 — 이미 잡아 둔 소켓으로 돌린다
+    import uvicorn
+
+    def run_on_held_socket(app, **kw):
+        kw.pop("host", None)
+        kw.pop("port", None)
+        uvicorn.Server(uvicorn.Config(app, **kw)).run(sockets=[_SOCK])
+
+    uvicorn.run = run_on_held_socket
 
     sys.argv = list(_ARGS)
     import server

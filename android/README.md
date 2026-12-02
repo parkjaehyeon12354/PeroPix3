@@ -10,13 +10,16 @@
 | 임베드 파이썬 + `backend/server.py` | Chaquopy 파이썬 3.13 + **같은** `backend/` (`python/android_main.py` 가 띄운다) |
 | `onnxruntime` (검열·태거) | 자바 onnxruntime-android (`OrtBridge.java` + `python/onnxruntime/` 대역) |
 | pydantic v2 | pydantic v1 (pydantic-core 는 안드로이드 휠이 없다) |
-| 실행 파일 옆 폴더 | 내장 메모리 `/PeroPix` (모든 파일 접근 허용 시) 또는 앱 전용 폴더 |
+| 실행 파일 옆 폴더 | 앱 전용 폴더 `Android/data/com.peropix.app/files` |
 
 - 화면 파일(`dist/`)은 웹뷰가 APK 자산에서 바로 읽고, `/k/<열쇠>/…` 만 기기 안 백엔드(127.0.0.1)로 간다.
 - 앱을 내려도 포그라운드 서비스가 백엔드를 붙든다 → 큐가 계속 돈다. 완전히 끄려면 알림의 **종료**.
 - 두 손가락 핀치 = Ctrl+휠 (캔버스·편집기·검열 확대).
 - 화면 폭이 1000dp 보다 좁으면(세로·분할 화면) 1000 폭으로 그려 줄인다.
-- 앱을 떠날 때 새 그림을 미디어 저장소에 알려 **갤러리에 뜬다** (`/PeroPix` 를 쓸 때).
+- 앱에서 **갤러리에 골라 둔 그림**은 앱을 떠날 때 사본이 `사진/PeroPix` 로 나가 기기 갤러리에 뜬다.
+- ★데이터를 공용 저장소에 두지 않는다 — 토큰(`data/secrets.json`)과 백엔드가 실행하는 플러그인(`plugins/`)이
+  거기 있어, 다른 앱이 읽거나 코드를 심을 수 있다. 백업은 PC 에 USB 로 꽂아 위 폴더를 복사한다.
+  **앱을 지우면 함께 지워진다** (지울 때 「데이터 남기기」를 고르면 남는다).
 
 ## 빌드
 
