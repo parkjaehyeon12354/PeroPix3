@@ -1,4 +1,4 @@
-# Claude Code CLI(linux-arm64-musl)와 musl 로더를 받아 둔다 — 있으면 APK 에 실린다 (app/build.gradle 의 peropixJni).
+﻿# Claude Code CLI(linux-arm64-musl)와 musl 로더를 받아 둔다 — 있으면 APK 에 실린다 (app/build.gradle 의 peropixJni).
 # 받은 뒤 android\local.properties 에 한 줄:  claude.dir=E:/android-dev/claude-code
 param([string]$Dir = "E:\android-dev\claude-code", [string]$Version = "latest")
 $ErrorActionPreference = "Stop"

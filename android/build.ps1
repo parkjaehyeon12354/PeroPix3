@@ -1,4 +1,4 @@
-# PeroPix APK 빌드 — 화면(dist) → APK. 결과: android\app\build\outputs\apk\release\app-release.apk
+﻿# PeroPix APK 빌드 — 화면(dist) → APK. 결과: android\app\build\outputs\apk\release\app-release.apk
 # 도구 자리는 E:\android-dev 가 기본이다 (이미 환경변수가 있으면 그것을 쓴다).
 $ErrorActionPreference = "Stop"
 $tools = "E:\android-dev"

@@ -93,15 +93,6 @@ def prepare(inner: str, data: str, key: str, libdir: str, home: str) -> int:
 
 def serve() -> None:
     """서버를 띄우고 **돌아오지 않는다**."""
-    # ponytail: pydantic-core(Rust) 는 안드로이드 휠이 없어 pydantic v1 로 돈다. backend/ 가 v2 에서 쓰는
-    #   것은 `model_dump()`·`model_copy(update=)` 둘뿐이라 v1 의 같은 것으로 잇는다 (둘 다 update 를 검증 안 함).
-    #   v2 API 를 더 쓰게 되면 여기에 더한다 — `grep -n "\.model_" backend/*.py` 로 확인한다.
-    from pydantic import BaseModel
-
-    if not hasattr(BaseModel, "model_dump"):
-        BaseModel.model_dump = BaseModel.dict
-        BaseModel.model_copy = BaseModel.copy
-
     # ★Chaquopy 의 Pillow 에는 WebP 가 없다 — 안드로이드 코덱으로 잇는다 (`pil_webp.py`)
     import pil_webp
 

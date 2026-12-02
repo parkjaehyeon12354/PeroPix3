@@ -96,10 +96,12 @@ chaquopy {
         version = "3.13"
         pip {
             // ★`backend/requirements.txt` 의 안드로이드판.
-            //   pydantic-core(Rust)·onnxruntime 은 안드로이드 휠이 없다 → pydantic v1 + 자바 ORT(`OrtBridge`).
+            //   onnxruntime 은 안드로이드 휠이 없다 → 자바 ORT(`OrtBridge`).
             //   uvicorn[standard] 의 uvloop·httptools 대신 순수 파이썬(h11·wsproto).
-            install "fastapi==0.115.14"
-            install "pydantic<2"
+            //   pydantic-core(Rust) 는 직접 지은 휠 (`android/build-pydantic-core.ps1`) — pydantic 판과 짝이 맞아야 한다
+            install "./wheels/pydantic_core-2.50.5-cp313-cp313-android_24_arm64_v8a.whl"
+            install "pydantic==2.14.4"
+            install "fastapi==0.165.0"
             install "uvicorn"
             install "wsproto"
             install "httpx"
