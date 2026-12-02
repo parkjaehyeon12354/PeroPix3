@@ -21,6 +21,9 @@ def bind_port(want: int = 8770) -> socket.socket:
       몇 초 사이에 다른 앱이 그 포트를 채 가 백엔드 행세를 할 수 있다 — 화면이 토큰을 그쪽으로 보낸다."""
     for p in (want, 0):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # ★리눅스는 앞 실행의 연결이 TIME_WAIT 로 남아 있으면 같은 포트를 안 준다 — 강제 종료 뒤 다시 켜면
+        #   늘 그랬다 (탭 실측: 8770 대신 37283). SO_REUSEADDR 는 그것만 풀고, 남이 **듣고 있는** 포트는 여전히 막는다
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", p))
             return s
