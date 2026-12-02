@@ -5,3 +5,6 @@ export const IS_MAC = typeof navigator !== "undefined" && /Macintosh/.test(navig
 
 /** 안드로이드 껍데기(`android/`)의 웹뷰인가 — 껍데기가 `PeroAndroid` 다리를 꽂아 준다 (`MainActivity.Bridge`). */
 export const IS_ANDROID = typeof window !== "undefined" && "PeroAndroid" in window;
+
+/** 안드로이드에서 앱을 다시 켠다 — 데스크톱 껍데기의 `restart_backend` 자리 (파이썬이 프로세스째라 통째로) */
+export const androidRestart = () => (window as unknown as { PeroAndroid: { restart(): void } }).PeroAndroid.restart();

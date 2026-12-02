@@ -67,6 +67,7 @@ import { releaseFocusOnPress } from "./lib/releaseFocus";
 import { bootFloats, onEveryWindow, useFloat } from "./lib/floatWin";
 import { OnActiveWindow, SplitButton } from "./app/FloatWindow";
 import { Floats } from "./app/FloatAreas";
+import { IS_ANDROID, androidRestart } from "./lib/platform";
 
 /** 위치 잡는 창이 겨눌 수 있는 목적지 — 섹션 배너 또는 **덱 카드 한 장**.
  *
@@ -705,6 +706,7 @@ function Booting({ ready, dead }: { ready: boolean; dead: boolean }) {
    *  ★껍데기가 없으면(브라우저로 연 개발 화면) 그냥 새로 읽는다. */
   const retry = async () => {
     setRetrying(true);
+    if (IS_ANDROID) return androidRestart(); // 안드로이드는 파이썬이 앱 프로세스 안이라 앱째 다시 켠다
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("restart_backend");

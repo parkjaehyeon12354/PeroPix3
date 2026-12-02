@@ -120,6 +120,8 @@ def serve() -> None:
     sys.argv = list(_ARGS)
     import server
     import claude_cli
+    import android_host
 
     claude_cli.install(server, _SOCK.getsockname()[1])
+    android_host.install(os.environ["PEROPIX_DATA_DIR"])  # 탐색기·폴더 찾기 창 자리
     server.main()

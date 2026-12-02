@@ -2,18 +2,21 @@ package com.peropix.app;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.pm.PackageManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -51,6 +54,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.json.JSONArray;
 
 /**
  * 껍데기 — 데스크톱의 Tauri(`src-tauri`)가 하던 일을 한다.
@@ -101,9 +105,78 @@ public class MainActivity extends Activity {
         data = getExternalFilesDir(null);
         indexUi("ui");
         setupWeb();
-        if (Build.VERSION.SDK_INT >= 33)
+        if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, () -> moveTaskToBack(true));
+            // 큐 끝 알림·실행 중 알림 (`Host.notify`, `BackendService`) — 한 번만 묻는다
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 3);
+        }
+        Host.act = this;
+        if (!started) deleteTree(new File(getCacheDir(), "shared")); // 지난 실행에 공유로 받은 사본
         boot();
+        takeIntent(getIntent());
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (Host.act == this) Host.act = null;
+        super.onDestroy();
+    }
+
+    // ── 다른 앱에서 「공유 → PeroPix」 (데스크톱: 창에 파일 끌어다 놓기) ──
+    private final List<String> shared = new ArrayList<>();
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        takeIntent(i);
+    }
+
+    /** 받은 그림을 앱 캐시에 파일로 옮겨 두고 화면에 알린다 — 화면은 끌어다 놓은 경로처럼 받는다 (`lib/dropImages`) */
+    private void takeIntent(Intent i) {
+        if (i == null || !(Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())))
+            return;
+        List<Uri> uris = new ArrayList<>();
+        ClipData clip = i.getClipData();
+        if (clip != null) for (int k = 0; k < clip.getItemCount(); k++) uris.add(clip.getItemAt(k).getUri());
+        else if (i.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class) != null)
+            uris.add(i.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class));
+        setIntent(new Intent(this, MainActivity.class)); // 다시 만들어져도 두 번 받지 않게
+        new Thread(() -> {
+            List<String> got = new ArrayList<>();
+            for (Uri u : uris) {
+                if (u == null) continue;
+                // 한 장마다 제 폴더 — 이름은 원래대로 둔다 (화면이 이름을 보이고, 같은 이름이 겹쳐도 안 덮인다)
+                File dir = new File(getCacheDir(), "shared/" + System.nanoTime());
+                dir.mkdirs();
+                String name = nameOf(u);
+                if (!name.contains(".")) { // 확장자가 없으면 형식으로 — 화면은 확장자로 그림인지 가른다
+                    String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(getContentResolver().getType(u));
+                    if (ext != null) name += "." + ext;
+                }
+                File f = new File(dir, name);
+                try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(f)) {
+                    byte[] buf = new byte[1 << 16];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    got.add(f.getAbsolutePath());
+                } catch (Exception e) {
+                    Log.w(TAG, "shared " + u, e);
+                }
+            }
+            synchronized (shared) {
+                shared.addAll(got);
+            }
+            runOnUiThread(() -> web.evaluateJavascript("window.dispatchEvent(new Event('peropix-share'))", null));
+        }, "peropix-share").start();
+    }
+
+    private String nameOf(Uri u) {
+        try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0).replace("/", "_");
+        } catch (Exception ignored) {
+        }
+        String last = u.getLastPathSegment();
+        return last == null ? "shared.png" : last.replace("/", "_");
     }
 
     @Override
@@ -246,6 +319,28 @@ public class MainActivity extends Activity {
         public int widthDp() {
             return getResources().getConfiguration().screenWidthDp;
         }
+
+        /** 공유로 받은 그림 경로들(JSON) — 가져가면 비운다 (`lib/dropImages`) */
+        @JavascriptInterface
+        public String takeShared() {
+            synchronized (shared) {
+                JSONArray a = new JSONArray(shared);
+                shared.clear();
+                return a.toString();
+            }
+        }
+
+        /** 큐 끝 알림 (`lib/titleNotify`) */
+        @JavascriptInterface
+        public void notify(String text) {
+            Host.notify(text);
+        }
+
+        /** 앱 다시 켜기 — 플러그인을 붙일 때 (`panels/Plugins`, `App` 의 다시 붙이기) */
+        @JavascriptInterface
+        public void restart() {
+            Host.restart();
+        }
     }
 
     @Override
@@ -302,6 +397,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 splash.setVisibility(View.GONE);
+                // 화면이 뜨기 전에 공유로 받은 것이 있으면 — 화면은 붙을 때도 한 번 묻는다
+                v.evaluateJavascript("window.dispatchEvent(new Event('peropix-share'))", null);
             }
 
             @Override

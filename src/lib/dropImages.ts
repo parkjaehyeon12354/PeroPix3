@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IS_MAC } from "./platform";
+import { IS_ANDROID, IS_MAC } from "./platform";
 import { areaOf, useWin } from "./floatWin";
 
 /** 밖에서 떨군 그림을 받는다 — **앱과 브라우저는 받는 방법이 다르다.**
@@ -109,6 +109,21 @@ export function useImageDrop(onDrop: (items: Dropped[]) => void, wide = false, a
     setOver,
     wide,
   );
+
+  /** ★안드로이드 — 다른 앱에서 「공유 → PeroPix」 한 그림 (`MainActivity.takeIntent`). 끌어다 놓기 자리다.
+   *  좌표가 없으므로 **지금 화면에 떠 있는 드롭존**이 받는다 (먼저 가져간 쪽 — 껍데기가 한 번 주고 비운다):
+   *  생성·갤러리는 「무엇으로 쓸지」(`DropImport`), 검열·편집기·보조 도구는 각자의 것. */
+  useEffect(() => {
+    if (!IS_ANDROID) return;
+    const take = () => {
+      const raw = (window as unknown as { PeroAndroid: { takeShared(): string } }).PeroAndroid.takeShared();
+      const paths = (JSON.parse(raw || "[]") as string[]).filter((x) => acc.current.test(x));
+      if (paths.length) cb.current(paths.map((x) => ({ name: x.split(/[\\/]/).pop() || x, path: x })));
+    };
+    take();
+    window.addEventListener("peropix-share", take);
+    return () => window.removeEventListener("peropix-share", take);
+  }, []);
 
   /** 브라우저(개발·QA)에서 **창 전체로** 받는 갈래. 앱에서는 위 `useTauriDrop` 이 한다.
    *  ★판정은 두 갈래가 **같은 표식**으로 한다 — 다른 드롭존 위는 비켜 준다. */

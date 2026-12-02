@@ -991,7 +991,7 @@ function announceDone(n: number, account: string | null) {
   if (ui.notifySound) void playDoneSound();
   // ★창을 안 보고 있으면 **창 제목**으로도 알린다. v2 에서 **항상 켜져** 있던 알림이라
   //   설정으로 끄지 않는다 (`index.html:17502-17503`)
-  notifyByTitle(t("queue.titleDone"));
+  notifyByTitle(t("queue.titleDone"), t("queue.allDone", { n }));
 }
 
 /** CLI 줄 하나를 화면에 태운다 — **실시간분·복원분 공통 창구**.
