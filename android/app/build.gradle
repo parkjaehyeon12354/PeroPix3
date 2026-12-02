@@ -1,0 +1,95 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+def repo = rootProject.file("..")
+def appVersion = new groovy.json.JsonSlurper().parse(new File(repo, "src-tauri/tauri.conf.json")).version
+
+// ★서명 열쇠는 저장소 밖 파일에서 (`keystore.properties`, gitignore). 없으면 디버그 열쇠로 서명된다
+def keyProps = new Properties()
+def keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+// ★APK 에 싣는 것 — 데스크톱 배포판의 `app/` 과 같은 모양(inner/)과 화면(ui/ = dist/)
+def genAssets = layout.buildDirectory.dir("generated/peropix-assets")
+def peropixAssets = tasks.register("peropixAssets", Sync) {
+    into genAssets
+    from("$repo/backend") { into "inner/backend"; exclude "__pycache__/**", "test_*.py", "requirements.txt" }
+    from("$repo/public") { into "inner/public" }
+    from("$repo/shared") { into "inner/shared" }
+    from("$repo/plug-app") { into "inner/plug-app" }
+    from("$repo/models/censor") { into "inner/models/censor"; include "*.onnx" }
+    from("$repo/dist") { into "ui" }
+    doFirst {
+        if (!new File(repo, "dist/index.html").exists())
+            throw new GradleException("dist/ 가 없습니다 — 저장소 뿌리에서 먼저 `npm run build`")
+    }
+    doLast {
+        new File(genAssets.get().asFile, "inner/version.json").text = """{"version": "${appVersion}-android"}"""
+    }
+}
+
+android {
+    namespace "com.peropix.app"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.peropix.app"
+        minSdk 30
+        targetSdk 36
+        versionCode 1
+        versionName "${appVersion}-android"
+        ndk { abiFilters "arm64-v8a" }   // 갤럭시 탭 S10 울트라 = arm64
+    }
+
+    signingConfigs {
+        release {
+            if (keyProps["storeFile"]) {
+                storeFile rootProject.file(keyProps["storeFile"])
+                storePassword keyProps["storePassword"]
+                keyAlias keyProps["keyAlias"]
+                keyPassword keyProps["keyPassword"]
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keyProps["storeFile"] ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDirs += genAssets.get().asFile
+}
+tasks.named("preBuild") { dependsOn peropixAssets }
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip {
+            // ★`backend/requirements.txt` 의 안드로이드판.
+            //   pydantic-core(Rust)·onnxruntime 은 안드로이드 휠이 없다 → pydantic v1 + 자바 ORT(`OrtBridge`).
+            //   uvicorn[standard] 의 uvloop·httptools 대신 순수 파이썬(h11·wsproto).
+            install "fastapi==0.115.14"
+            install "pydantic<2"
+            install "uvicorn"
+            install "wsproto"
+            install "httpx"
+            install "Pillow==11.0.0"
+            install "numpy==1.26.2"
+            install "piexif"
+            install "aiofiles"
+            install "python-multipart"
+            // msgpack 은 C 확장을 빼고 지은 순수 파이썬 휠 (MSGPACK_PUREPYTHON=1)
+            install "./wheels/msgpack-1.2.4-py3-none-any.whl"
+        }
+    }
+}
+
+dependencies {
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
+}

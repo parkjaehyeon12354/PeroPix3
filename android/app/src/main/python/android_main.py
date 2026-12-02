@@ -1,0 +1,88 @@
+"""안드로이드 입구 — Chaquopy 가 자바 스레드에서 부른다 (`MainActivity` / `BackendService`).
+
+★백엔드는 데스크톱과 **같은 파일**을 쓴다. 자바가 APK 자산의 `inner/`(backend·public·shared·models·plug-app)를
+  `files/inner` 로 풀어 두고, 여기서 그 `backend/` 를 sys.path 에 올려 `server.main()` 을 그대로 돌린다.
+  데이터는 맥 배포판과 같은 길(`PEROPIX_DATA_DIR`)로 앱 밖에 둔다.
+"""
+from __future__ import annotations
+
+import os
+import socket
+import sys
+
+_ARGS: list[str] = []
+
+
+def pick_port(want: int = 8770) -> int:
+    """★포트는 **되도록 고정**한다 — 웹뷰의 localStorage·IndexedDB 는 오리진(포트 포함)마다 따로라,
+    켤 때마다 바뀌면 화면 설정이 매번 날아간다. 막혀 있을 때만 빈 포트로 간다."""
+    for p in (want, 0):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", p))
+            return s.getsockname()[1]
+        except OSError:
+            continue
+        finally:
+            s.close()
+    return want
+
+
+class _Tee:
+    """stdout 을 logcat(Chaquopy) 과 `logs/peropix.log` 양쪽에 — 데스크톱은 껍데기가 하던 일이다."""
+
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+
+    def write(self, s):
+        self.a.write(s)
+        try:
+            self.b.write(s)
+            self.b.flush()
+        except Exception:
+            pass
+        return len(s)
+
+    def flush(self):
+        self.a.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.a, name)
+
+
+def prepare(inner: str, data: str, key: str) -> int:
+    """환경을 깔고 쓸 포트를 돌려준다 (빠르다). 무거운 import 는 `serve()` 에서."""
+    os.environ["PEROPIX_KEY"] = key
+    os.environ["PEROPIX_DATA_DIR"] = data
+    os.environ["PYTHONUTF8"] = "1"
+    backend = os.path.join(inner, "backend")
+    if backend not in sys.path:
+        sys.path.insert(0, backend)
+
+    logs = os.path.join(data, "logs")
+    os.makedirs(logs, exist_ok=True)
+    log = os.path.join(logs, "peropix.log")
+    if os.path.exists(log):
+        os.replace(log, os.path.join(logs, "peropix.prev.log"))
+    f = open(log, "w", encoding="utf-8")
+    sys.stdout = _Tee(sys.stdout, f)
+    sys.stderr = _Tee(sys.stderr, f)
+
+    port = pick_port()
+    _ARGS[:] = ["server.py", "--port", str(port)]
+    return port
+
+
+def serve() -> None:
+    """서버를 띄우고 **돌아오지 않는다**."""
+    # ponytail: pydantic-core(Rust) 는 안드로이드 휠이 없어 pydantic v1 로 돈다. server.py 가 v2 에서
+    #   쓰는 것은 `model_dump` 하나뿐이라 그것만 잇는다. v2 API 를 더 쓰게 되면 여기에 더한다.
+    from pydantic import BaseModel
+
+    if not hasattr(BaseModel, "model_dump"):
+        BaseModel.model_dump = BaseModel.dict
+
+    sys.argv = list(_ARGS)
+    import server
+
+    server.main()

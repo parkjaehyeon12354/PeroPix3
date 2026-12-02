@@ -74,7 +74,8 @@ async def check(current: str) -> dict[str, Any]:
     #   뜨는데, dev 버전은 예외로"*). `parse_version("3.0.0-dev")` 는 3.0.0 보다 작아서, 배포판이
     #   3.0.1 이 되자 저장소에서 돌리는 개발판마다 「새 버전」 토스트가 떴다. 저장소 작업본에
     #   배포 zip 을 덮어쓰는 것은 애초에 말이 안 된다.
-    if "dev" in current:
+    # ★안드로이드는 APK 를 다시 깔아 올린다 — 배포 zip(윈도우·맥)을 받을 자리가 아니다
+    if "dev" in current or sys.platform == "android":
         return {"ok": True, "has_update": False, "building": False, "dev": True,
                 "current": current, "latest": ""}
     try:

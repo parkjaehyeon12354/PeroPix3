@@ -1,0 +1,7 @@
+.gradle/
+build/
+app/build/
+local.properties
+# ★서명 열쇠 — 잃으면 같은 앱으로 업데이트 설치가 안 된다. 따로 백업할 것
+*.jks
+keystore.properties
