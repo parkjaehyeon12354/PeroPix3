@@ -26,3 +26,38 @@ def install(data_dir: str) -> None:
 
     files._open = _open
     files.pick_dir = pick_dir
+    _pip_from_apk()
+
+
+def _pip_from_apk() -> None:
+    """플러그인 설치의 `python -m pip install --target _lib -r requirements.txt` 자리 (`plugins.install`).
+    앱 안에는 pip 도 컴파일러도 없다 — 대신 플러그인이 쓰는 것(duckdb 등)을 APK 에 실어 두고(`build.gradle`),
+    요구하는 패키지가 **다 실려 있으면** 깐 셈 친다. 없는 것이 있으면 그 이름으로 실패를 돌려준다.
+    ponytail: 이름만 본다 (판 조건 `>=1.0` 은 안 따진다) — 실린 판이 어긋나는 플러그인이 나오면 그때 `packaging` 으로."""
+    import re
+    import subprocess
+    from importlib import metadata
+
+    _run = subprocess.run
+
+    def run(cmd, *a, **kw):
+        if not (isinstance(cmd, list) and cmd[1:4] == ["-m", "pip", "install"] and "-r" in cmd):
+            return _run(cmd, *a, **kw)
+        req = Path(cmd[cmd.index("-r") + 1])
+        have, miss = [], []
+        for line in req.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", line.split("#", 1)[0])
+            if not m:
+                continue
+            try:
+                have.append(f"{m[1]} {metadata.version(m[1])}")
+            except metadata.PackageNotFoundError:
+                miss.append(m[1])
+        if "--target" in cmd:
+            Path(cmd[cmd.index("--target") + 1]).mkdir(parents=True, exist_ok=True)
+        log = "안드로이드: pip 대신 APK 에 실린 패키지를 쓴다\n" + "".join(f"  있음: {h}\n" for h in have)
+        if miss:
+            log += "".join(f"  없음: {x}\n" for x in miss) + "이 앱(APK)에 실려 있지 않아 설치할 수 없습니다\n"
+        return subprocess.CompletedProcess(cmd, 1 if miss else 0, log.encode("utf-8"))
+
+    subprocess.run = run

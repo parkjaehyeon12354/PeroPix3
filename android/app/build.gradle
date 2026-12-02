@@ -112,6 +112,9 @@ chaquopy {
             install "python-multipart"
             // msgpack 은 C 확장을 빼고 지은 순수 파이썬 휠 (MSGPACK_PUREPYTHON=1)
             install "./wheels/msgpack-1.2.4-py3-none-any.whl"
+            // ★플러그인 의존성 — 앱 안에는 pip 이 없어 여기 실어 둔다 (`python/android_host.py` 의 `_pip_from_apk`).
+            //   duckdb = 태그 굴리기. 직접 지은 휠 (`android/build-duckdb.ps1`)
+            install "./wheels/duckdb-2.0.1-cp313-cp313-android_24_arm64_v8a.whl"
         }
     }
 }

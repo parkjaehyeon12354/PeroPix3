@@ -10,6 +10,7 @@
 | 임베드 파이썬 + `backend/server.py` | Chaquopy 파이썬 3.13 + **같은** `backend/` (`python/android_main.py` 가 띄운다) |
 | `onnxruntime` (검열·태거) | 자바 onnxruntime-android (`OrtBridge.java` + `python/onnxruntime/` 대역) |
 | pydantic v2 | pydantic v2 — pydantic-core 는 안드로이드 휠이 없어 직접 지은 휠 (`build-pydantic-core.ps1` → `app/wheels/`) |
+| 플러그인 `requirements.txt` → pip | APK 에 실어 둔 패키지로 갈음 (`python/android_host.py` 의 `_pip_from_apk`). 지금 실린 것: duckdb (태그 굴리기, 직접 지은 휠 `build-duckdb.ps1`) |
 | Pillow 의 WebP (libwebp) | 안드로이드 코덱 (`WebpBridge.java` + `python/pil_webp.py`, 점검: `check_pil_webp.py`) |
 | 실행 파일 옆 폴더 | 앱 전용 폴더 `Android/data/com.peropix.app/files` |
 
@@ -83,12 +84,13 @@ PC 의 서버를 쓰려면 같은 와이파이의 PC 주소(예 `http://192.168.
 - 업데이트 확인 (APK 를 다시 깔아 올린다)
 - 창 떼어 내기 (앱 밖 창) — 화면 하나다
 - Codex CLI 조수 (안 붙였다)
-- 파이썬 의존성(`requirements.txt`)이 있는 플러그인 (태그 굴리기 — duckdb. 앱 안에 pip 이 없다 → 「의존성 설치에 실패」)
+- APK 에 안 실린 파이썬 의존성이 있는 플러그인 (앱 안에 pip 이 없다 → 「의존성 설치에 실패」, 설치 기록에 없는 이름이 뜬다).
+  새로 실으려면 `build.gradle` 의 pip 에 넣는다 — 안드로이드 휠이 없으면 `build-pydantic-core.ps1`·`build-duckdb.ps1` 처럼 짓는다
 
 탭 실측 2026-12-02: 공유 시트 열림·폴더 열기·폴더 고르기·큐 끝 알림·앱 다시 켜기, 사진 선택기로 베이스 이미지,
 인페인트 마스크 손으로 칠하기, 검열 붓 → 모자이크 저장, WebP 무손실 저장(EXIF 포함), 번역,
 「공유 → PeroPix」 받기, 두 손가락 핀치(30% ↔ 224%), 플러그인 설치·다시 켜기·삭제(카메라 구도 동작, 만화 제작기 콘티를 Claude Code 로),
-투명 WebP 썸네일. 검열 SAM: 탭에서 `/api/censor/segment`, PC 같은 화면에서 박스 → 윤곽 굽기.
+투명 WebP 썸네일, 태그 굴리기(설치·색인 내려받기·굴리기 한 번 0.2~0.6초·자동완성). 검열 SAM: 탭에서 `/api/censor/segment`, PC 같은 화면에서 박스 → 윤곽 굽기.
 만화 글꼴은 원본도 만화 캔버스를 닫아 두어(`COMIC_READY = false`) 화면에서 닿지 않는다.
 
 핀치는 `adb shell input` 이 한 손가락뿐이고 `sendevent` 는 SELinux 가 막아, `app_process` 로
@@ -102,5 +104,12 @@ adb push model.onnx /sdcard/Android/data/com.peropix.app/files/models/tagger/mod
 adb push selected_tags.csv /sdcard/Android/data/com.peropix.app/files/models/tagger/selected_tags.csv
 ```
 (파일은 Hugging Face `SmilingWolf/wd-eva02-large-tagger-v3`. 1.26GB 를 메모리에 올릴 때 안드로이드가 다른 앱을 몇 개 정리한다.)
+
+태그 굴리기 색인(960MB, 파일 13개)도 같다 — 앱이 받는다(탭 와이파이 실측 1MB/s ≈ 16분). 급하면 PC 에서
+`github.com/mrm987/peropix-plugin-tag-roll` 릴리즈(`index-manifest.json` 의 판)를 받아 USB 로 넣는다 (실측 15초):
+
+```powershell
+adb push <받은 폴더>\. /sdcard/Android/data/com.peropix.app/files/plugins/tag-roll/_data/
+```
 
 ★손가락으로 누른 뒤에는 말풍선(`data-tip`)을 띄우지 않는다 — 터치는 「떠나는」 사건이 없어 안 사라졌다 (`components/Tip.tsx`).
