@@ -51,8 +51,8 @@ HTTP MCP 는 stdio 보다 유휴 한계가 짧아, 사람 승인을 오래 기�
 ## 검열 윤곽 (SAM)
 
 「전체 검열」이 찾은 박스를 네모 그대로가 아니라 **SAM 2.1 small 윤곽대로** 굽는다 (`backend/censorsam.py`,
-`D:\코딩\drafts\censor-kit` 과 같은 방식). 모델은 `android/fetch-sam.ps1` 이 `models/sam/` 에 받는다 (184MB, 깃 밖).
-없으면 예전처럼 박스로 굽는다. 탭 S10 울트라에서 832×1216 한 장에 약 3.3초 (PC 1.1초).
+`D:\코딩\drafts\censor-kit` 과 같은 방식). 모델은 `android/fetch-sam.ps1` 이 `models/sam/` 에 받는다 (int8 69MB, 깃 밖).
+없으면 예전처럼 박스로 굽는다. 탭 S10 울트라에서 832×1216 한 장에 약 2.0~2.7초 (fp32 는 3.3~3.7초, PC 는 둘 다 0.7초).
 
 ## 로컬 LLM (API 모드)
 

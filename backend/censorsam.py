@@ -4,6 +4,8 @@
   킷은 torch·ultralytics 로 돌리는데 그것은 탭에 못 올라가서, 같은 모델의 ONNX 판을 쓴다
   (Hugging Face `onnx-community/sam2.1-hiera-small-ONNX` 의 `vision_encoder` · `prompt_encoder_mask_decoder`).
   `models/sam/` 에 두면 켜지고, 없으면 `available()` 이 False 라 화면이 예전처럼 상자로 굽는다.
+★**int8 판을 쓴다** (`<이름>_int8.onnx`, 없으면 fp32). 탭 실측 2026-12-02: fp32 3.3~3.7초 → int8 2.0~2.7초,
+  APK 115MB 작다. 윤곽은 fp32 와 IoU 0.94~1.00 (PC 에서는 속도 차이 없음).
 ★전처리는 그 판의 `preprocessor_config.json` 그대로: 1024×1024 로 **늘려 맞추고**(비율 무시) /255 · ImageNet 평균·편차.
   그래서 상자도 가로·세로를 따로 1024 기준으로 옮기고, 256×256 마스크도 원래 크기로 그냥 늘리면 된다.
 ★상자만 줄 때는 점을 **0개**로 넘긴다 (`input_points` 의 점 축이 0). 라벨 -1 로 한 점을 채우면 상자 수와 축이 안 맞아 죽는다.
@@ -26,8 +28,16 @@ _RUN = threading.Lock()
 _S: tuple | None = None
 
 
+def _model(stem: str) -> Path | None:
+    """같은 판의 int8(`<이름>_int8.onnx`)이 있으면 그것을, 없으면 fp32 를. 둘 다 없으면 None."""
+    for f in (f"{stem}_int8.onnx", f"{stem}.onnx"):
+        if (MODEL_DIR / f).is_file():
+            return MODEL_DIR / f
+    return None
+
+
 def available() -> bool:
-    return (MODEL_DIR / "vision_encoder.onnx").is_file() and (MODEL_DIR / "prompt_encoder_mask_decoder.onnx").is_file()
+    return bool(_model("vision_encoder") and _model("prompt_encoder_mask_decoder"))
 
 
 def _sessions():
@@ -37,8 +47,8 @@ def _sessions():
 
         so = ort.SessionOptions()
         so.log_severity_level = 3
-        mk = lambda f: ort.InferenceSession(str(MODEL_DIR / f), so, providers=["CPUExecutionProvider"])
-        _S = (mk("vision_encoder.onnx"), mk("prompt_encoder_mask_decoder.onnx"))
+        mk = lambda stem: ort.InferenceSession(str(_model(stem)), so, providers=["CPUExecutionProvider"])
+        _S = (mk("vision_encoder"), mk("prompt_encoder_mask_decoder"))
     return _S
 
 
