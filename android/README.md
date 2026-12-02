@@ -86,6 +86,15 @@ PC 의 서버를 쓰려면 같은 와이파이의 PC 주소(예 `http://192.168.
 
 탭 실측 2026-12-02: 공유 시트 열림·폴더 열기·폴더 고르기·큐 끝 알림·앱 다시 켜기, 사진 선택기로 베이스 이미지,
 인페인트 마스크 손으로 칠하기, 검열 붓 → 모자이크 저장, WebP 무손실 저장(EXIF 포함), 번역.
-시험 안 한 것: 「공유 → PeroPix」 받기, 손가락 핀치, 태거(1.26GB 받기), 플러그인 설치, 만화 글꼴.
+시험 안 한 것: 「공유 → PeroPix」 받기, 손가락 핀치, 플러그인 설치, 만화 글꼴.
+
+태거(WD EVA02-large, 1.26GB): 앱이 첫 사용 때 받는다. 탭 실측 한 장 5~7초, 태그 정상. 와이파이가 느리면(실측 0.42MB/s ≈ 50분)
+PC 에서 받아 USB 로 넣어도 된다 — 앱이 받는 자리와 같다:
+
+```powershell
+adb push model.onnx /sdcard/Android/data/com.peropix.app/files/models/tagger/model.onnx
+adb push selected_tags.csv /sdcard/Android/data/com.peropix.app/files/models/tagger/selected_tags.csv
+```
+(파일은 Hugging Face `SmilingWolf/wd-eva02-large-tagger-v3`. 1.26GB 를 메모리에 올릴 때 안드로이드가 다른 앱을 몇 개 정리한다.)
 
 ★손가락으로 누른 뒤에는 말풍선(`data-tip`)을 띄우지 않는다 — 터치는 「떠나는」 사건이 없어 안 사라졌다 (`components/Tip.tsx`).
