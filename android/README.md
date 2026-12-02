@@ -93,6 +93,10 @@ PC 의 서버를 쓰려면 같은 와이파이의 PC 주소(예 `http://192.168.
 투명 WebP 썸네일, 태그 굴리기(설치·색인 내려받기·굴리기 한 번 0.2~0.6초·자동완성). 검열 SAM: 탭에서 `/api/censor/segment`, PC 같은 화면에서 박스 → 윤곽 굽기.
 만화 글꼴은 원본도 만화 캔버스를 닫아 두어(`COMIC_READY = false`) 화면에서 닿지 않는다.
 
+백엔드 창구 전부는 `smoke_api.py` 로 두드린다 (`adb forward tcp:18770 tcp:8770` 뒤
+`python -I android/smoke_api.py http://127.0.0.1:18770/k/<열쇠>`, 열쇠는 logcat 의 `WebSocket /k/…/ws`).
+제 이름(`_smoke_…`)으로 만들고 지운다 — 돈 드는 것·업데이트·설치·계정은 안 부른다. 탭 실측 2026-12-02: 141 OK · 0 FAIL.
+
 핀치는 `adb shell input` 이 한 손가락뿐이고 `sendevent` 는 SELinux 가 막아, `app_process` 로
 `InputManagerGlobal.injectInputEvent` 를 부르는 작은 dex 로 두 손가락을 넣어 시험했다.
 
