@@ -119,3 +119,83 @@ adb push <받은 폴더>\. /sdcard/Android/data/com.peropix.app/files/plugins/ta
 ★터치 화면에는 「커서를 댄다」가 없다 — 커서를 대야 나오던 단추(갤러리 폴더 지우기·카드덱 복제/편집/지우기·조수 대화 줄)는
   늘 보인다 (`@media (hover: none)` · `lib/platform` 의 `NO_HOVER`). 숫자 칸은 치는 동안 다시 쓰지 않는다 (검열 문턱).
 ★손가락으로 누른 뒤에는 말풍선(`data-tip`)을 띄우지 않는다 — 터치는 「떠나는」 사건이 없어 안 사라졌다 (`components/Tip.tsx`).
+
+## 라이선스와 배포 고지
+
+조사한 날 **2026-12-02**. APK 를 남에게 건네거나 올릴 때는 이 절을 따른다.
+
+### 이 판은 무엇인가
+
+- **원본**: PeroPix 3.0 — Copyright (C) 2026 mrm987 — <https://github.com/mrm987/PeroPix3>
+- **이 판**: 원본을 안드로이드(갤럭시 탭)용으로 고친 **비공식 포크**다. 2026-12-02 parkjaehyeon12354 가 고쳤다.
+  바뀐 곳은 `android/` 폴더 전부와 백엔드·화면 일부다 (`git log master..android-apk`).
+- **라이선스**: 원본과 같은 **GNU AGPL v3 이상** (`AGPL-3.0-or-later`, 저장소 뿌리의 `LICENSE`).
+  보증은 없다 (AGPL 15·16조).
+
+### 배포할 때 지킬 것 (AGPL)
+
+1. **소스를 함께 공개한다.** 배포하는 APK 와 **정확히 같은 판**의 소스를 받을 수 있어야 한다.
+   릴리즈마다 git 태그를 달고(예: `android-v3.0.0`) 그 태그의 소스 링크를 같이 적는다.
+2. **라이선스 전문을 함께 건넨다.** APK 안에 실려 있다 (`assets/licenses/LICENSE`, `app/build.gradle` 의 `peropixAssets`).
+3. **고쳤다는 사실과 날짜를 적는다.** 원본의 저작권 표시는 지우지 않는다.
+4. **받은 사람에게 같은 조건을 건다.** 이 판을 고쳐 다시 배포해도 AGPL 이다.
+
+### 배포 글에 붙일 문구 (복사해서 쓴다)
+
+```
+PeroPix 안드로이드판 (비공식 포크)
+- 원본: PeroPix 3.0 — Copyright (C) 2026 mrm987 — https://github.com/mrm987/PeroPix3
+- 안드로이드 이식·수정: parkjaehyeon12354 (2026-12-02)
+- 라이선스: GNU AGPL v3 이상 (AGPL-3.0-or-later). 이 프로그램은 어떠한 보증도 없이 제공됩니다.
+- 소스 코드: https://github.com/parkjaehyeon12354/PeroPix3/tree/android-v3.0.0
+- 함께 담긴 제3자 구성요소와 라이선스: 위 저장소의 android/README.md 「라이선스와 배포 고지」
+- 이 앱은 NovelAI(Anlatan)와 관계없는 비공식 클라이언트입니다. NovelAI 이용약관은 각자 지켜야 합니다.
+- Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
+- This software is based in part on the work of the Independent JPEG Group.
+```
+
+마지막 두 줄은 영어 그대로 둔다 — FreeType·IJG 라이선스가 **그 문장**을 문서에 넣으라고 정해 두었다.
+
+### ★Claude Code CLI 는 공개 배포판에 넣지 않는다
+
+`fetch-claude.ps1` 로 받는 Claude Code(`libclaude.so`)는 **Anthropic 독점 소프트웨어**다
+(「© Anthropic PBC. All rights reserved. Use is subject to Anthropic's Commercial Terms of Service.」).
+재배포를 허락하는 조항이 없다. 그래서 다음 규칙을 따른다.
+
+- **공개 배포판**: `local.properties` 의 `claude.dir` 를 **빼고** 짓는다. 조수는 API 키 모드(Anthropic·OpenAI·로컬 LLM 등)로 쓴다.
+- **Claude 포함판**: 자기 기기에 깔아 쓰는 데만 쓴다. **올리거나 남에게 주지 않는다.**
+- 함께 실리는 musl 로더(`libldmusl.so`, MIT)도 Claude 포함판에만 들어간다.
+
+### APK 에 함께 담기는 것
+
+라이선스 전문은 `android/licenses/` 와 APK 의 `assets/licenses/third-party/` 에 있다.
+파이썬 패키지의 전문은 각 패키지의 `*.dist-info` 안에 실려 간다 (Chaquopy 가 그대로 담는다).
+
+| 무엇 | 라이선스 | 비고 |
+|---|---|---|
+| PeroPix (원본 + 이 판) | AGPL-3.0-or-later | `LICENSE` |
+| 검열 모델 `ntd11_anime_nsfw_segm_v5-variant1.onnx` | AGPL-3.0 (Ultralytics YOLO 계보) | 원본 `THIRD-PARTY.md` 그대로. 공개 페이지의 조건은 원본도 미확인 |
+| SAM 2.1 small (검열 윤곽, int8 ONNX) | Apache-2.0 (Meta) | 원 가중치 `facebook/sam2.1-hiera-small`. ONNX 변환 `onnx-community/sam2.1-hiera-small-ONNX` 는 표시 없음 · `sam2.txt` |
+| 태그 사전 `tags.json` · `tags-ko.json` | Unlicense · **CC BY-SA 4.0** | 출처·고친 내용은 원본 `THIRD-PARTY.md` |
+| 화면 글꼴 Pretendard · Spoqa Han Sans Neo · Gothic A1 · Noto Sans KR | SIL OFL 1.1 | `font-*.txt` |
+| React · React DOM · Zustand | MIT | `react.txt` · `zustand.txt` |
+| Python 3.13 (Chaquopy 대상 런타임, OpenSSL·SQLite·libffi 등 포함) | PSF-2.0 (포함물은 각자) | `python.txt` |
+| Chaquopy (안드로이드 파이썬) | MIT | `chaquopy.txt` |
+| ONNX Runtime for Android 1.32.0 | MIT | `onnxruntime.txt` |
+| pydantic-core 2.50.5 · duckdb 2.0.1 (**직접 지은 휠**) | MIT | `pydantic-core.txt` · `duckdb.txt` (짓는 법 `build-pydantic-core.ps1`·`build-duckdb.ps1`). DuckDB 안의 제3자 코드는 DuckDB 소스 `third_party/*` 의 각 라이선스 |
+| fastapi · pydantic · anyio · h11 · wsproto · piexif · annotated-types · annotated-doc · typing-inspection | MIT | dist-info |
+| starlette · uvicorn · httpx · httpcore · idna · click · numpy | BSD-3-Clause | dist-info |
+| Pillow | MIT-CMU | dist-info |
+| aiofiles · python-multipart · msgpack · opentelemetry-api | Apache-2.0 | dist-info |
+| typing_extensions | PSF-2.0 | dist-info |
+| certifi | MPL-2.0 (AGPL 과 호환) | dist-info |
+| numpy·Pillow 가 쓰는 네이티브 (Chaquopy 판) | OpenBLAS BSD-3 · libjpeg-turbo (IJG·BSD) · FreeType (FTL) · libgfortran (GPLv3 + GCC 런타임 예외) · libc++ (Apache-2.0 + LLVM 예외) | `openblas.txt` · `libjpeg-turbo.txt` · 위 고지 문구 두 줄 |
+
+APK 에 **안 실리고** 쓰는 사람이 받는 것 — 배포자가 따로 고지할 것은 없다:
+태거 모델(SmilingWolf WD EVA02, Apache-2.0) · 태그 굴리기 플러그인과 색인(그 저장소의 조건) · 만화 글꼴(원본 서버).
+
+### 새 판을 낼 때
+
+- 의존성을 바꾸면 위 표와 `android/licenses/` 를 함께 고친다. 파이썬 패키지는
+  `android/app/build/python/pip/release/**/METADATA` 의 `License-Expression`·`Classifier` 로 뽑는다.
+- 릴리즈에 태그를 달고, 배포 글의 소스 링크를 그 태그로 바꾼다.

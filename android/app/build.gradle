@@ -23,6 +23,11 @@ def peropixAssets = tasks.register("peropixAssets", Sync) {
     // SAM 2.1 small (검열 윤곽, `backend/censorsam.py`) — `fetch-sam.ps1` 이 받는다. 없으면 검열은 예전처럼 박스로 굽는다
     from("$repo/models/sam") { into "inner/models/sam"; include "*.onnx", "*.onnx_data" }
     from("$repo/dist") { into "ui" }
+    // ★라이선스 — AGPL 은 프로그램과 함께 라이선스 전문을 건네라고 하고, MIT·BSD·OFL·PSF 는 고지문을 함께 담으라고 한다.
+    //   APK 를 어디로 옮겨도 따라가게 APK 안에 싣는다 (`android/README.md` 의 「라이선스와 배포 고지」)
+    from(repo) { into "licenses"; include "LICENSE", "THIRD-PARTY.md" }
+    from("$repo/android") { into "licenses"; include "README.md"; rename { "ANDROID-README.md" } }
+    from("$repo/android/licenses") { into "licenses/third-party" }
     doFirst {
         if (!new File(repo, "dist/index.html").exists())
             throw new GradleException("dist/ 가 없습니다 — 저장소 뿌리에서 먼저 `npm run build`")

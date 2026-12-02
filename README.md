@@ -1,3 +1,8 @@
+> **이 브랜치는 [mrm987/PeroPix3](https://github.com/mrm987/PeroPix3) 를 안드로이드(갤럭시 탭)용으로 고친 비공식 포크입니다**
+> (2026-12-02, parkjaehyeon12354). 원본과 같은 **AGPL-3.0-or-later** 입니다.
+> 짓는 법·라이선스·배포할 때 붙일 문구는 **[android/README.md](android/README.md)** 의 「라이선스와 배포 고지」를 보세요.
+> APK 는 [릴리즈](https://github.com/parkjaehyeon12354/PeroPix3/releases) 에 있습니다. 아래는 원본 README 입니다.
+
 <div align="center">
 
 <img src="src-tauri/icons/128x128@2x.png" width="88" alt="PeroPix">
