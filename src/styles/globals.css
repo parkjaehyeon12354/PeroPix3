@@ -168,6 +168,12 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .ai-row:hover .ai-row-act, .ai-row-act:focus-visible { opacity: 1; }
 .ai-row-act:not(:disabled):hover { color: var(--ink); }
 
+/* ★★터치 화면(안드로이드 탭)에는 「커서를 댄다」가 없다 — 커서를 대야 보이는 단추를 늘 보인다
+   (탭 실측 2026-12-02: 폴더 지우기 단추가 줄을 한 번 눌러야 나타나 없는 줄 알았다). 마우스가 있는 데스크톱은 그대로다 */
+@media (hover: none) {
+  .keep-folder-del, .ai-row-act { opacity: 1; }
+}
+
 /* 씬 가로/세로 전환 — 자주 쓰는 버튼인데 눌리는 것으로 안 보였다 (사용자 지시 2026-08-29).
    올리면 강조색이 돌아 「눌리는 것」임이 읽힌다. */
 .lane-side-btn:hover { border-color: var(--accent) !important; background: var(--accent-bg) !important; }

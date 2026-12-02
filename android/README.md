@@ -116,4 +116,6 @@ adb push selected_tags.csv /sdcard/Android/data/com.peropix.app/files/models/tag
 adb push <받은 폴더>\. /sdcard/Android/data/com.peropix.app/files/plugins/tag-roll/_data/
 ```
 
+★터치 화면에는 「커서를 댄다」가 없다 — 커서를 대야 나오던 단추(갤러리 폴더 지우기·카드덱 복제/편집/지우기·조수 대화 줄)는
+  늘 보인다 (`@media (hover: none)` · `lib/platform` 의 `NO_HOVER`). 숫자 칸은 치는 동안 다시 쓰지 않는다 (검열 문턱).
 ★손가락으로 누른 뒤에는 말풍선(`data-tip`)을 띄우지 않는다 — 터치는 「떠나는」 사건이 없어 안 사라졌다 (`components/Tip.tsx`).
