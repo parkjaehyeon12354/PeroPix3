@@ -14,6 +14,7 @@ import { artBackground } from "./CardArt";
 import { BANNER_BG, BANNER_SCRIM, COVER_CUT, COVER_STEP } from "./banner";
 import { FittedImg } from "./FittedImg";
 import { Icon } from "../components/Icon";
+import { NO_HOVER } from "../lib/platform";
 import { ask } from "../store/ask";
 import { useGen } from "../store/gen";
 
@@ -571,8 +572,10 @@ function PanelCard({
       </div>
       {/* ★★끌기 손잡이 아이콘을 걷고 그 자리에 **지우기**를 뒀다 (사용자 지시 2026-08-19).
           카드는 통째로 잡아 끄는 것이라 손잡이가 없어도 끌리는 줄 알고, 지우는 방법은
-          **우클릭뿐이라 보이지 않았다.** 보이는 단추가 하나 필요한 자리였다. */}
-      {hover && (
+          **우클릭뿐이라 보이지 않았다.** 보이는 단추가 하나 필요한 자리였다.
+          ★터치 화면(`NO_HOVER`)에는 커서를 댈 일이 없어 늘 보인다 — 카드를 끌기로 잡는 pointerdown 이
+            호환 마우스 사건을 삼켜 눌러도 안 나타났다 (탭 실측 2026-12-02: 탭에서 카드를 지울 길이 없었다). */}
+      {(hover || NO_HOVER) && (
         <button
           data-card-dup={card.id}
           data-tip={t("cards.duplicate")}
@@ -597,7 +600,7 @@ function PanelCard({
           {Icon.duplicate}
         </button>
       )}
-      {hover && (
+      {(hover || NO_HOVER) && (
         <button
           data-card-rename={card.id}
           data-tip={t("cards.edit")}
@@ -625,7 +628,7 @@ function PanelCard({
           {Icon.pencil}
         </button>
       )}
-      {hover && (
+      {(hover || NO_HOVER) && (
         <button
           data-card-del={card.id}
           data-tip={t("common.delete")}

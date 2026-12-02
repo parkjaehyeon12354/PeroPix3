@@ -10,6 +10,9 @@ let cached: string | null = BG_API;
 
 export async function backendUrl(): Promise<string> {
   if (cached) return cached;
+  // ★안드로이드는 껍데기가 다리로 알려 준다 (열쇠가 든 주소 — `MainActivity.Bridge.api`)
+  const android = (globalThis as { PeroAndroid?: { api(): string } }).PeroAndroid;
+  if (android) return (cached = android.api());
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     cached = await invoke<string>("backend_url");

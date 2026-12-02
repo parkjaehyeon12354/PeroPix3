@@ -154,6 +154,26 @@ export function burnBoxes(
   return m;
 }
 
+/** SAM 이 딴 **윤곽**을 굽는다 (`backend/censorsam.py`) — 박스 대신 모양대로. `rgba` 는 라벨 그림을 푼 픽셀이고
+ *  빨강 값 k(1..)가 `boxes[k-1]` 의 자리다. 방식은 `burnBoxes` 와 같은 규칙으로 고른다 */
+export function burnLabels(
+  m: Mask, rgba: ArrayLike<number>, boxes: { method?: string }[], fallback: string,
+): Mask {
+  const vals = boxes.map((b) => methodIndex(b.method ?? fallback));
+  for (let y = 0; y < m.h; y++) {
+    for (let x = 0; x < m.w; x++) {
+      const i = y * m.w + x;
+      const k = rgba[i * 4];
+      if (!k) continue;
+      m.cells[i] = vals[k - 1] ?? methodIndex(fallback);
+      m.alpha[i] = 255;
+      grow(m.bounds, x, y, x + 1, y + 1);
+    }
+  }
+  m.rev++;
+  return m;
+}
+
 /** 붓 모양. ★기본은 사각이다 — 찾은 박스가 네모라 그 편이 이어 그리기 자연스럽다 (사용자 결정 2026-09-05) */
 export type Shape = "square" | "round";
 

@@ -12,6 +12,7 @@
  */
 import { appWindow } from "./window";
 import { appHasFocus, onEveryWindow } from "./floatWin";
+import { IS_ANDROID } from "./platform";
 
 const ORIGINAL = "PeroPix";
 /** 이미 걸어 뒀나 — 여러 번 부르면 리스너가 쌓인다 */
@@ -22,7 +23,14 @@ function put(title: string) {
   void appWindow.setTitle(title);
 }
 
-export function notifyByTitle(text: string) {
+/** @param body 안드로이드 알림에 쓸 문장 (창 제목은 짧은 표식이라 알림으로는 뜻이 안 통한다) */
+export function notifyByTitle(text: string, body = text) {
+  // ★안드로이드에는 창 제목이 없다 — 앱을 내려 둔 동안이면 **시스템 알림**으로 (`Host.notify`)
+  if (IS_ANDROID) {
+    if (document.visibilityState === "hidden")
+      (window as unknown as { PeroAndroid: { notify(t: string): void } }).PeroAndroid.notify(body);
+    return;
+  }
   // 보고 있으면 알릴 것이 없다
   if (appHasFocus()) return;
   if (armed) return;

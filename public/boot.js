@@ -32,4 +32,14 @@
     l = n.indexOf("ko") === 0 ? "ko" : n.indexOf("ja") === 0 ? "ja" : "en";
   }
   document.documentElement.setAttribute("data-boot-locale", l);
+
+  /* ★안드로이드 — 화면이 1000 보다 좁으면(세로·분할 화면) 1000 폭으로 그려 줄여 맞춘다.
+     앱은 최소 1000×640 을 전제로 짜여 있다 (`tauri.conf.json` 의 minWidth). 껍데기가 폭이 바뀔 때마다 부른다. */
+  if (window.PeroAndroid) {
+    window.__peroFit = function (w) {
+      var m = document.querySelector('meta[name="viewport"]');
+      if (m) m.content = (w < 1000 ? "width=1000" : "width=device-width, initial-scale=1") + ", user-scalable=no";
+    };
+    try { window.__peroFit(window.PeroAndroid.widthDp()); } catch (e) {}
+  }
 })();

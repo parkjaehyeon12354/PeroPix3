@@ -4,7 +4,7 @@ import { Icon } from "../components/Icon";
 import { appWindow } from "../lib/window";
 import { useWs } from "../store/workspace";
 import { useHealth } from "../store/health";
-import { IS_MAC } from "../lib/platform";
+import { IS_ANDROID, IS_MAC } from "../lib/platform";
 
 /** 커스텀 타이틀바 — 시스템 타이틀바를 끄고(`decorations: false`) 그 기능을 전부 대신한다.
  *
@@ -122,7 +122,7 @@ export function TitleBar({ left, right }: { left?: ReactNode; right?: ReactNode 
 
       {right}
 
-      {!IS_MAC && <div style={{ display: "flex", alignSelf: "stretch" }}>
+      {!IS_MAC && !IS_ANDROID && <div style={{ display: "flex", alignSelf: "stretch" }}>
         <WinBtn title={t("window.minimize")} onClick={() => appWindow.minimize()}>
           {Icon.minimize}
         </WinBtn>

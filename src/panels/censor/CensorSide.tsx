@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useI18n } from "../../i18n";
 import { api } from "../../lib/backend";
 import { toast } from "../../store/toast";
@@ -100,19 +101,11 @@ export function CensorSide() {
                       onChange={() => c.toggleTarget(k)}
                     />
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k}</span>
-                    <input
-                      type="number"
-                      data-censor-label-conf={k}
-                      min={0}
-                      max={1}
-                      step={0.01}
-                      value={(c.labelConf[k] ?? c.conf).toFixed(2)}
+                    <ConfInput
+                      label={k}
+                      value={c.labelConf[k] ?? c.conf}
                       disabled={!c.targets.includes(k)}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        c.setLabelConf(k, Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : c.conf);
-                      }}
-                      style={{ ...box, width: 54, padding: "1px var(--sp-2)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}
+                      onChange={(v) => c.setLabelConf(k, v)}
                     />
                   </label>
                 ))}
@@ -607,5 +600,37 @@ function DestPicker() {
       )}
       {needDest && !c.dest && <Hint>{t("tools.needDest")}</Hint>}
     </Sec>
+  );
+}
+
+/** 클래스별 문턱 칸. ★치는 동안은 **친 글자 그대로** 둔다 (탭 실측 2026-12-02: 값을 늘 `toFixed(2)` 로
+ *  다시 쓰고 빈 칸을 0 으로 받아, 「0.3」 을 치면 「0」 에서 「0.00」 으로 바뀌어 칠 수가 없었다 — 화살표만 됐다).
+ *  읽히는 숫자가 되면 바로 반영하고(박스가 그 자리에서 걸러진다), 손을 떼면 두 자리로 정리한다. */
+function ConfInput({ label, value, disabled, onChange }: {
+  label: string;
+  value: number;
+  disabled: boolean;
+  onChange: (v: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      data-censor-label-conf={label}
+      min={0}
+      max={1}
+      step={0.01}
+      value={draft ?? value.toFixed(2)}
+      disabled={disabled}
+      onChange={(e) => {
+        const s = e.target.value;
+        setDraft(s);
+        const v = Number(s);
+        if (s !== "" && Number.isFinite(v)) onChange(Math.min(1, Math.max(0, v)));
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      style={{ ...box, width: 54, padding: "1px var(--sp-2)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}
+    />
   );
 }

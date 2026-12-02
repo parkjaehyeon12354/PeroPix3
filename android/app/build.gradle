@@ -1,0 +1,131 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+def repo = rootProject.file("..")
+def appVersion = new groovy.json.JsonSlurper().parse(new File(repo, "src-tauri/tauri.conf.json")).version
+
+// ★서명 열쇠는 저장소 밖 파일에서 (`keystore.properties`, gitignore). 없으면 디버그 열쇠로 서명된다
+def keyProps = new Properties()
+def keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+// ★APK 에 싣는 것 — 데스크톱 배포판의 `app/` 과 같은 모양(inner/)과 화면(ui/ = dist/)
+def genAssets = layout.buildDirectory.dir("generated/peropix-assets")
+def peropixAssets = tasks.register("peropixAssets", Sync) {
+    into genAssets
+    from("$repo/backend") { into "inner/backend"; exclude "__pycache__/**", "test_*.py", "requirements.txt" }
+    from("$repo/public") { into "inner/public" }
+    from("$repo/shared") { into "inner/shared" }
+    from("$repo/plug-app") { into "inner/plug-app" }
+    from("$repo/models/censor") { into "inner/models/censor"; include "*.onnx" }
+    // SAM 2.1 small (검열 윤곽, `backend/censorsam.py`) — `fetch-sam.ps1` 이 받는다. 없으면 검열은 예전처럼 박스로 굽는다
+    from("$repo/models/sam") { into "inner/models/sam"; include "*.onnx", "*.onnx_data" }
+    from("$repo/dist") { into "ui" }
+    // ★라이선스 — AGPL 은 프로그램과 함께 라이선스 전문을 건네라고 하고, MIT·BSD·OFL·PSF 는 고지문을 함께 담으라고 한다.
+    //   APK 를 어디로 옮겨도 따라가게 APK 안에 싣는다 (`android/README.md` 의 「라이선스와 배포 고지」)
+    from(repo) { into "licenses"; include "LICENSE", "THIRD-PARTY.md" }
+    from("$repo/android") { into "licenses"; include "README.md"; rename { "ANDROID-README.md" } }
+    from("$repo/android/licenses") { into "licenses/third-party" }
+    doFirst {
+        if (!new File(repo, "dist/index.html").exists())
+            throw new GradleException("dist/ 가 없습니다 — 저장소 뿌리에서 먼저 `npm run build`")
+    }
+    doLast {
+        new File(genAssets.get().asFile, "inner/version.json").text = """{"version": "${appVersion}-android"}"""
+    }
+}
+
+// ★musl 로더(`android/musl/`, Alpine musl 1.2.6-r3, MIT)는 **늘** 싣는다 — Claude Code 를 이것으로 띄운다.
+//   네이티브 폴더의 것만 exec 할 수 있다 (`python/claude_cli.py` 머리 주석).
+// ★Claude Code CLI 자체는 Anthropic 독점이라 **공개 배포판에 싣지 않는다** — 앱이 쓰는 사람의 요청으로 받는다.
+//   개인용으로 APK 에 싣고 싶으면 `fetch-claude.ps1` 이 받아 둔 자리를 local.properties 의 `claude.dir` 로 알려 준다
+def localProps = new Properties()
+def localFile = rootProject.file("local.properties")
+if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
+def claudeDir = localProps["claude.dir"]
+def genJni = layout.buildDirectory.dir("generated/peropix-jni")
+def peropixJni = tasks.register("peropixJni", Sync) {
+    into genJni
+    from("$repo/android/musl/ld-musl-aarch64.so.1") { into "arm64-v8a"; rename { "libldmusl.so" } }
+    if (claudeDir) {
+        from("$claudeDir/package/claude") { into "arm64-v8a"; rename { "libclaude.so" } }
+    }
+}
+
+android {
+    namespace "com.peropix.app"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.peropix.app"
+        minSdk 30
+        targetSdk 36
+        versionCode 1
+        versionName "${appVersion}-android"
+        ndk { abiFilters "arm64-v8a" }   // 갤럭시 탭 S10 울트라 = arm64
+    }
+
+    signingConfigs {
+        release {
+            if (keyProps["storeFile"]) {
+                storeFile rootProject.file(keyProps["storeFile"])
+                storePassword keyProps["storePassword"]
+                keyAlias keyProps["keyAlias"]
+                keyPassword keyProps["keyPassword"]
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keyProps["storeFile"] ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDirs += genAssets.get().asFile
+    sourceSets.main.jniLibs.srcDirs += genJni.get().asFile
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true   // ★설치 때 파일로 풀어야 exec 가 된다 (APK 안에 둔 채로는 못 띄운다)
+            keepDebugSymbols += ["**/libclaude.so", "**/libldmusl.so"]   // 벗기면 Bun 실행 파일이 깨질 수 있다
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn peropixAssets, peropixJni }
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip {
+            // ★`backend/requirements.txt` 의 안드로이드판.
+            //   onnxruntime 은 안드로이드 휠이 없다 → 자바 ORT(`OrtBridge`).
+            //   uvicorn[standard] 의 uvloop·httptools 대신 순수 파이썬(h11·wsproto).
+            //   pydantic-core(Rust) 는 직접 지은 휠 (`android/build-pydantic-core.ps1`) — pydantic 판과 짝이 맞아야 한다
+            install "./wheels/pydantic_core-2.50.5-cp313-cp313-android_24_arm64_v8a.whl"
+            install "pydantic==2.14.4"
+            install "fastapi==0.165.0"
+            install "uvicorn"
+            install "wsproto"
+            install "httpx"
+            install "Pillow==11.0.0"
+            install "numpy==1.26.2"
+            install "piexif"
+            install "aiofiles"
+            install "python-multipart"
+            // msgpack 은 C 확장을 빼고 지은 순수 파이썬 휠 (MSGPACK_PUREPYTHON=1)
+            install "./wheels/msgpack-1.2.4-py3-none-any.whl"
+            // ★플러그인 의존성 — 앱 안에는 pip 이 없어 여기 실어 둔다 (`python/android_host.py` 의 `_pip_from_apk`).
+            //   duckdb = 태그 굴리기. 직접 지은 휠 (`android/build-duckdb.ps1`)
+            install "./wheels/duckdb-2.0.1-cp313-cp313-android_24_arm64_v8a.whl"
+        }
+    }
+}
+
+dependencies {
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
+}

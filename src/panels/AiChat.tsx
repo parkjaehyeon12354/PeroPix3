@@ -11,6 +11,7 @@ import { useCli, CLI_EFFORTS } from "../store/cli";
 import { atLabel, openAt } from "../lib/agentAt";
 import { Icon } from "../components/Icon";
 import { useWin } from "../lib/floatWin";
+import { IS_ANDROID } from "../lib/platform";
 
 /** AI 채팅 — **반복 작업을 말로 시키는 자리** (ui-guide 7절 「LLM 개입면」).
  *
@@ -363,9 +364,14 @@ export function AiChat({ onOpenSettings }: { onOpenSettings: () => void }) {
         {noCli && (
           <div style={guide}>
             {t("ai.noCli")}
-            <code style={{ fontFamily: "var(--font-mono)", color: "var(--ink-soft)" }}>
-              npm i -g @anthropic-ai/claude-code
-            </code>
+            {/* ★안드로이드에는 npm 도 터미널도 없다 — 설정에서 「받기」를 누른다 (`app/ClaudeLogin`) */}
+            {IS_ANDROID ? (
+              <span style={{ color: "var(--ink-soft)" }}>설정 ▸ AI 조수 ▸ 로컬 CLI 에서 「받기」를 누르세요.</span>
+            ) : (
+              <code style={{ fontFamily: "var(--font-mono)", color: "var(--ink-soft)" }}>
+                npm i -g @anthropic-ai/claude-code
+              </code>
+            )}
             <span style={{ display: "flex", gap: "var(--sp-2)" }}>
               <button data-ai-rescan onClick={() => void detect()} style={guideBtn}>
                 {t("settings.rescan")}

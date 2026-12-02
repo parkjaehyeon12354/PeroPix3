@@ -12,6 +12,7 @@ import { openExternal } from "../lib/openExternal";
 import { PLUGIN_LIST_REPO, linkOf } from "../lib/pluginLink";
 import { PluginCanvas } from "./PluginCanvas";
 import { useManage } from "../lib/pluginFrames";
+import { IS_ANDROID, androidRestart } from "../lib/platform";
 
 /** 플러그인 모드 — **캔버스**(`PluginCanvas`, 자유 배치 프레임) + 「플러그인 목록」·「설치된 플러그인」 두 관리 화면
  *  (설계: `docs/plugin-design.md`, 시안: `docs/design/plugins/`·`docs/design/plugins-canvas/`).
@@ -370,10 +371,12 @@ function RestartBand() {
       <button
         data-plugins-restart-btn
         onClick={() =>
-          void import("@tauri-apps/api/core")
-            .then((m) => m.invoke("restart_backend"))
-            .then(() => location.reload())
-            .catch((e) => toast(String(e), "warn"))
+          IS_ANDROID
+            ? androidRestart()
+            : void import("@tauri-apps/api/core")
+                .then((m) => m.invoke("restart_backend"))
+                .then(() => location.reload())
+                .catch((e) => toast(String(e), "warn"))
         }
         style={{ ...accentBtn, marginLeft: "auto" }}
       >
