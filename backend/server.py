@@ -51,6 +51,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 import censor
+import censorsam
 import files
 import tagger
 import comicfonts
@@ -3405,6 +3406,10 @@ class CensorDetect(CensorSource):
     return_all: bool = False
 
 
+class CensorSegment(CensorSource):
+    boxes: list[list[float]] = []
+
+
 class CensorApply(CensorSource):
     """가린 그림을 **화면이 구워서** 올린다.
 
@@ -3563,6 +3568,20 @@ def censor_detect(body: CensorDetect):
     except FileNotFoundError as e:
         raise HTTPException(503, str(e))
     return {"detections": dets, "width": im.width, "height": im.height}
+
+
+@app.post("/api/censor/segment")
+def censor_segment(body: CensorSegment):
+    """찾은 박스 안의 **윤곽** — SAM 2.1 small (`censorsam.py`, 센서 킷과 같은 방식).
+    ★라벨 그림(PNG, 픽셀 값 k = k 번째 박스)으로 돌려준다. 화면이 그것을 검열 격자에 굽는다 (`censorMask.burnLabels`).
+    ★모델이 없으면 404 — 화면은 한 번 알고 나서 예전처럼 박스로 굽는다."""
+    if not censorsam.available():
+        raise HTTPException(404, "SAM 모델이 없습니다 (models/sam)")
+    im, _ = _censor_open(body)
+    lab = censorsam.segment(censor.flatten_white(im), body.boxes)
+    buf = io.BytesIO()
+    Image.fromarray(lab, "L").save(buf, "PNG")
+    return {"mask": base64.b64encode(buf.getvalue()).decode(), "width": im.width, "height": im.height}
 
 
 @app.post("/api/censor/image")

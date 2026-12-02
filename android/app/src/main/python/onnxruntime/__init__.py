@@ -1,8 +1,8 @@
 """`onnxruntime` 대역 — 안드로이드에는 파이썬 휠이 없어 **자바 ORT**(onnxruntime-android)를 부른다.
 
-★`censor.py`·`tagger.py` 가 쓰는 만큼만 흉내 낸다: `InferenceSession(path, opts, providers)`,
-  `get_inputs()[0].name/.shape`, `get_modelmeta().custom_metadata_map`, `run(None, {name: arr})`.
-  더 쓰게 되면 여기와 `OrtBridge.java` 에 더한다.
+★`censor.py`·`censorsam.py`·`tagger.py` 가 쓰는 만큼만 흉내 낸다: `InferenceSession(path, opts, providers)`,
+  `get_inputs()[0].name/.shape`, `get_modelmeta().custom_metadata_map`, `run(None, {name: arr, …})`.
+  입력은 float32·int64, 출력은 float32 만 다룬다. 더 쓰게 되면 여기와 `OrtBridge.java` 에 더한다.
 """
 from __future__ import annotations
 
@@ -46,8 +46,16 @@ class InferenceSession:
         return _Meta(self._meta)
 
     def run(self, output_names, feeds: dict):
-        x = np.ascontiguousarray(feeds[self._inputs[0].name], dtype=np.float32)
-        res = _B.run(self._s, x.tobytes(), [int(d) for d in x.shape])
+        names, datas, shapes, types = [], [], [], []
+        for k, v in feeds.items():
+            a = np.ascontiguousarray(v)
+            if a.dtype != np.int64:
+                a = a.astype(np.float32, copy=False)
+            names.append(k)
+            datas.append(a.tobytes())
+            shapes.append([int(d) for d in a.shape])
+            types.append(1 if a.dtype == np.int64 else 0)
+        res = _B.run(self._s, names, datas, shapes, types)
         # [데이터0, 모양0, 데이터1, 모양1, …] — 자바 float[] 는 버퍼 규약이라 복사 한 번이다
         return [np.array(res[i], dtype=np.float32).reshape([int(d) for d in res[i + 1]])
                 for i in range(0, len(res), 2)]

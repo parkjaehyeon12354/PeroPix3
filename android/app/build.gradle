@@ -20,6 +20,8 @@ def peropixAssets = tasks.register("peropixAssets", Sync) {
     from("$repo/shared") { into "inner/shared" }
     from("$repo/plug-app") { into "inner/plug-app" }
     from("$repo/models/censor") { into "inner/models/censor"; include "*.onnx" }
+    // SAM 2.1 small (검열 윤곽, `backend/censorsam.py`) — `fetch-sam.ps1` 이 받는다. 없으면 검열은 예전처럼 박스로 굽는다
+    from("$repo/models/sam") { into "inner/models/sam"; include "*.onnx", "*.onnx_data" }
     from("$repo/dist") { into "ui" }
     doFirst {
         if (!new File(repo, "dist/index.html").exists())

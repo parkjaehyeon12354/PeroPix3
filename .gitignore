@@ -56,6 +56,9 @@ models/censor/nsfw-anime-xl-x1280.onnx
 # ── 태거 모델 (2026-08-29) — 앱이 첫 사용 때 내려받는다 (1.26GB). 깃에도, 포터블에도 안 넣는다
 models/tagger/
 
+# ── SAM 2.1 small (검열 윤곽, backend/censorsam.py) — 184MB 라 깃에 안 둔다. android/fetch-sam.ps1 이 받는다
+models/sam/
+
 # 웹뷰 저장소·인스턴스 자물쇠 — 앱이 만드는 것이라 추적하지 않는다 (2026-08-26)
 webview/
 .instance.lock

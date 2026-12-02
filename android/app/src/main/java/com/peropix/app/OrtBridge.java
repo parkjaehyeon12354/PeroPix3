@@ -5,6 +5,7 @@ import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,21 +52,32 @@ public final class OrtBridge {
         return out.toArray(new String[0]);
     }
 
-    /** 입력 하나(float32, 파이썬 바이트) → 출력 전부 [float[], long[] 모양, …] */
-    public static Object[] run(OrtSession s, byte[] data, long[] shape) throws OrtException {
-        FloatBuffer fb = ByteBuffer.wrap(data).order(ByteOrder.nativeOrder()).asFloatBuffer();
-        try (OnnxTensor in = OnnxTensor.createTensor(ENV, fb, shape);
-             OrtSession.Result r = s.run(Collections.singletonMap(inputName(s), in))) {
-            List<Object> out = new ArrayList<>();
-            for (Map.Entry<String, OnnxValue> e : r) {
-                OnnxTensor t = (OnnxTensor) e.getValue();
-                FloatBuffer o = t.getFloatBuffer();
-                float[] arr = new float[o.remaining()];
-                o.get(arr);
-                out.add(arr);
-                out.add(t.getInfo().getShape());
+    /** 이름 붙은 입력들(파이썬 바이트 · 형 0 = float32, 1 = int64) → 출력 전부 [float[], long[] 모양, …].
+     *  ★SAM 디코더는 입력이 여섯이고 int64 와 **크기 0** 텐서(점 0개)가 섞인다 (`backend/censorsam.py`) */
+    public static Object[] run(OrtSession s, String[] names, byte[][] datas, long[][] shapes, int[] types)
+            throws OrtException {
+        Map<String, OnnxTensor> in = new HashMap<>();
+        try {
+            for (int i = 0; i < names.length; i++) {
+                ByteBuffer bb = ByteBuffer.wrap(datas[i]).order(ByteOrder.nativeOrder());
+                in.put(names[i], types[i] == 1
+                        ? OnnxTensor.createTensor(ENV, bb.asLongBuffer(), shapes[i])
+                        : OnnxTensor.createTensor(ENV, bb.asFloatBuffer(), shapes[i]));
             }
-            return out.toArray();
+            try (OrtSession.Result r = s.run(in)) {
+                List<Object> out = new ArrayList<>();
+                for (Map.Entry<String, OnnxValue> e : r) {
+                    OnnxTensor t = (OnnxTensor) e.getValue();
+                    FloatBuffer o = t.getFloatBuffer();
+                    float[] arr = new float[o.remaining()];
+                    o.get(arr);
+                    out.add(arr);
+                    out.add(t.getInfo().getShape());
+                }
+                return out.toArray();
+            }
+        } finally {
+            for (OnnxTensor t : in.values()) t.close();
         }
     }
 }

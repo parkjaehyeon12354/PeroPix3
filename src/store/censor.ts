@@ -4,7 +4,7 @@ import { api, backendUrl } from "../lib/backend";
 import { toast } from "./toast";
 import { CensorRenderer, type CoverSettings, type Scene } from "../lib/censorRender.ts";
 import {
-  burnBoxes, clearMask, emptyRect, floodErase, floodPaint, floodPaintColor, isEmpty, makeMask, methodIndex, remap, restore, snapshot, stamp, stroke,
+  burnBoxes, burnLabels, clearMask, emptyRect, floodErase, floodPaint, floodPaintColor, isEmpty, makeMask, methodIndex, remap, restore, snapshot, stamp, stroke,
   toRenderBoxes, type Mask, type Patch, type Rect, type Shape,
 } from "../lib/censorMask.ts";
 import { fileMgrImg } from "../lib/imgUrl";
@@ -204,6 +204,27 @@ const post = <T,>(path: string, body: unknown) =>
 /** 그림 하나를 가리키는 세 갈래를 요청 몸통으로 (`CensorSource`) */
 const sourceOf = (im: CensorImage) =>
   im.rel ? { rel: im.rel } : im.path ? { path: im.path } : { data: im.data };
+
+/** 찾은 박스를 **SAM 윤곽대로** 구운 격자 (`backend/censorsam.py`, 센서 킷과 같은 방식).
+ *  ★SAM 모델이 없으면(`models/sam/` 404) 한 번 알고 나서는 묻지 않고 null — 부르는 쪽이 박스로 굽는다.
+ *  ★실패해도 null 이다. 검열은 덜 가리는 쪽이 사고라, 윤곽을 못 따면 예전처럼 박스 전체를 가린다. */
+let samOff = false;
+async function samMask(im: CensorImage, boxes: Box[], sz: { w: number; h: number }, method: string): Promise<Mask | null> {
+  if (samOff || !boxes.length) return null;
+  try {
+    const r = await post<{ mask: string }>("/api/censor/segment", { ...sourceOf(im), boxes: boxes.map((b) => b.box) });
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${r.mask}`)).blob(),
+      { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    const cv = new OffscreenCanvas(sz.w, sz.h);
+    const ctx = cv.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false; // 라벨 번호가 섞이면 안 된다 (크기는 같게 오지만 혹시라도)
+    ctx.drawImage(bmp, 0, 0, sz.w, sz.h);
+    return burnLabels(makeMask(sz.w, sz.h), ctx.getImageData(0, 0, sz.w, sz.h).data, boxes, method);
+  } catch (e) {
+    if (String(e).startsWith("404")) samOff = true;
+    return null;
+  }
+}
 
 /** 절대 경로인가 (드라이브 글자 또는 슬래시로 시작) */
 export const isAbsPath = (p: string) => /^(?:[A-Za-z]:[\\/]|[\\/])/.test(p);
@@ -660,7 +681,7 @@ export const useCensor = create<S>((set, get) => ({
              초기화"*). 전에는 격자가 있으면 그대로 두어 손본 것을 남겼는데, 그것이 「편집 상태가
              보존되는 문제」였다. 탐지 결과(`boxes`)만 살고 칠한 것은 여기서 버려진다. */
         const sz = sizes[im.id];
-        if (sz) paint[im.id] = burnBoxes(makeMask(sz.w, sz.h), boxes[im.id], s.method);
+        if (sz) paint[im.id] = (await samMask(im, boxes[im.id], sz, s.method)) ?? burnBoxes(makeMask(sz.w, sz.h), boxes[im.id], s.method);
       } catch (e) {
         boxes[im.id] = boxes[im.id] ?? [];
         set({ error: String(e) });

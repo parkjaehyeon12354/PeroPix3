@@ -48,6 +48,12 @@
 한계: 로더 밑에서 돌아 `process.execPath` 가 로더를 가리킨다 — CLI 가 저 자신을 다시 띄우는 기능은 안 될 수 있다.
 HTTP MCP 는 stdio 보다 유휴 한계가 짧아, 사람 승인을 오래 기다리는 도구는 끊길 수 있다.
 
+## 검열 윤곽 (SAM)
+
+「전체 검열」이 찾은 박스를 네모 그대로가 아니라 **SAM 2.1 small 윤곽대로** 굽는다 (`backend/censorsam.py`,
+`D:\코딩\drafts\censor-kit` 과 같은 방식). 모델은 `android/fetch-sam.ps1` 이 `models/sam/` 에 받는다 (184MB, 깃 밖).
+없으면 예전처럼 박스로 굽는다. 탭 S10 울트라에서 832×1216 한 장에 약 3.3초 (PC 1.1초).
+
 ## 로컬 LLM (API 모드)
 
 설정 ▸ AI 조수 ▸ API 키 ▸ **Local (llama.cpp)** — OpenAI 호환 서버(`/v1/models`, `/v1/chat/completions`)면 된다
