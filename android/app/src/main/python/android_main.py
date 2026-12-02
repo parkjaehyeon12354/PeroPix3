@@ -62,6 +62,9 @@ def prepare(inner: str, data: str, key: str, libdir: str, home: str) -> int:
     `libdir` = APK 네이티브 폴더(실행 가능한 유일한 자리), `home` = 앱 내부 저장소(CLI 로그인이 사는 곳)."""
     os.environ["PEROPIX_KEY"] = key
     os.environ["PEROPIX_DATA_DIR"] = data
+    # ★로컬 LLM(OpenAI 호환 서버) 공급자를 연다 (`llm.LOCAL_READY`). 데스크톱 배포판은 닫혀 있다.
+    #   탭에서는 PC 의 LM Studio·llama-server 를 같은 와이파이 주소로, 또는 기기 안 서버를 127.0.0.1 로 부른다
+    os.environ["PEROPIX_LOCAL_LLM"] = "1"
     os.environ["PYTHONUTF8"] = "1"
     backend = os.path.join(inner, "backend")
     if backend not in sys.path:

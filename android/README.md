@@ -48,6 +48,14 @@
 한계: 로더 밑에서 돌아 `process.execPath` 가 로더를 가리킨다 — CLI 가 저 자신을 다시 띄우는 기능은 안 될 수 있다.
 HTTP MCP 는 stdio 보다 유휴 한계가 짧아, 사람 승인을 오래 기다리는 도구는 끊길 수 있다.
 
+## 로컬 LLM (API 모드)
+
+설정 ▸ AI 조수 ▸ API 키 ▸ **Local (llama.cpp)** — OpenAI 호환 서버(`/v1/models`, `/v1/chat/completions`)면 된다
+(llama-server · LM Studio · Ollama 의 OpenAI 창구). 데스크톱 배포판은 닫아 둔 공급자라 안드로이드판에서만 연다
+(`android_main.py` 의 `PEROPIX_LOCAL_LLM`). 서버 주소 칸이 비면 `http://127.0.0.1:8899` (기기 안 서버).
+PC 의 서버를 쓰려면 같은 와이파이의 PC 주소(예 `http://192.168.0.10:1234`)를 넣는다 — USB 로 꽂혀 있으면
+`adb reverse tcp:8899 tcp:<PC 포트>` 로 기기 안 주소처럼 쓸 수도 있다.
+
 ## 안 되는 것
 
 - 업데이트 확인 (APK 를 다시 깔아 올린다)
