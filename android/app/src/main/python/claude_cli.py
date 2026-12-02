@@ -39,7 +39,7 @@ def setup(libdir: str, home: str) -> bool:
     _ENV.update(
         HOME=home,
         TMPDIR=tmp,
-        HTTPS_PROXY=f"http://127.0.0.1:{connect_proxy.start()}",
+        HTTPS_PROXY=connect_proxy.start(),  # 비밀번호가 든 주소 — 이 CLI 만 쓴다
         NO_PROXY="127.0.0.1,localhost",  # 우리 백엔드(MCP)는 바로
         SHELL="/system/bin/sh",
         DISABLE_AUTOUPDATER="1",  # 업데이트는 APK 로 한다
