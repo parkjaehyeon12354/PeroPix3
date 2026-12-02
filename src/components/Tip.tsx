@@ -65,6 +65,10 @@ export function TipLayer() {
          뜬다. 단추가 눌려 있으면 그것은 훑어보는 것이 아니라 **끌고 있는 것**이다.
          ★`focusin` 에는 `buttons` 가 없다 (undefined → 그대로 예약된다). */
       if ((e as PointerEvent).buttons) return;
+      /* ★★**손가락에는 안 뜬다** (탭 실측 2026-12-02: 누른 단추·썸네일 이름이 떠서 안 사라졌다). 터치는 누르면
+         포커스가 가고 그 `focusin` 이 예약하는데, 마우스와 달리 「떠나는」 사건이 다시 오지 않는다.
+         ★S펜 호버(`pen`)와 키보드 이동(Tab)은 그대로 뜬다. */
+      if ((e as PointerEvent).pointerType === "touch" || (e.type === "focusin" && lastTouch)) return;
       const el = (e.target as HTMLElement | null)?.closest?.("[data-tip]") as HTMLElement | null;
       if (!el || el === target.current) return;
       stop();
@@ -81,13 +85,21 @@ export function TipLayer() {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") hide();
     };
+    /** 마지막으로 누른 것이 손가락인가 — 그 뒤의 `focusin` 은 훑어본 것이 아니다 (`enter` 의 ★★주) */
+    let lastTouch = false;
+    const down = (e: PointerEvent) => {
+      lastTouch = e.pointerType === "touch";
+      hide();
+    };
+    const keyNav = () => (lastTouch = false);
     const doc = win.document;
     doc.addEventListener("pointerover", enter);
     doc.addEventListener("pointerout", leave);
     doc.addEventListener("focusin", enter);
     doc.addEventListener("focusout", hide);
     // 누르는 순간 사라진다 — 누른 뒤에도 떠 있으면 결과를 가린다
-    doc.addEventListener("pointerdown", hide, true);
+    doc.addEventListener("pointerdown", down, true);
+    doc.addEventListener("keydown", keyNav, true);
     doc.addEventListener("keydown", key);
     // 스크롤·휠은 자리를 어긋나게 하므로 그냥 닫는다
     win.addEventListener("scroll", hide, true);
@@ -99,7 +111,8 @@ export function TipLayer() {
       doc.removeEventListener("pointerout", leave);
       doc.removeEventListener("focusin", enter);
       doc.removeEventListener("focusout", hide);
-      doc.removeEventListener("pointerdown", hide, true);
+      doc.removeEventListener("pointerdown", down, true);
+      doc.removeEventListener("keydown", keyNav, true);
       doc.removeEventListener("keydown", key);
       win.removeEventListener("scroll", hide, true);
       win.removeEventListener("wheel", hide);
