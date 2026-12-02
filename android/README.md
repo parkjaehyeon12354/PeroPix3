@@ -34,15 +34,22 @@
 `android/peropix-release.jks` (깃에 안 올라간다 — **잃으면 같은 앱 위로 업데이트 설치가 안 되니 백업**).
 없으면 디버그 열쇠로 서명된다.
 
-## Claude Code CLI 조수 (선택)
+## Claude Code CLI 조수
 
-`fetch-claude.ps1` 로 받아 두고 `local.properties` 에 `claude.dir=…` 를 적으면 APK 에 실린다 (APK +150MB, 설치 뒤 388MB).
-설정 ▸ AI 조수 ▸ 로컬 CLI ▸ **Claude Code 로그인** 으로 기기 안에서 로그인한다 (`claude auth login` · 브라우저 · 코드).
+Claude Code 는 Anthropic 독점이라 **APK 에 싣지 않는다** (아래 「라이선스와 배포 고지」). 쓰는 사람이 기기에서 직접 받는다.
+
+1. 설정 ▸ AI 조수 ▸ 로컬 CLI ▸ **받기** — Anthropic 의 공식 npm 패키지 `@anthropic-ai/claude-code-linux-arm64-musl` 을
+   받아 npm 목록의 sha512 와 대조하고 앱 내부 저장소(`files/home/claude/`)에 둔다 (탭 실측 2026-12-03: 182MB · 25초, 설치 뒤 388MB).
+2. 같은 자리의 **로그인** 으로 기기 안에서 로그인한다 (`claude auth login` · 브라우저 · 코드).
+3. 앱은 CLI 를 스스로 업데이트하지 않는다 — **새 판 받기** 로 바꾼다.
+
+개인용으로 APK 에 싣고 싶으면 `fetch-claude.ps1` 로 받아 두고 `local.properties` 에 `claude.dir=…` 를 적는다
+(APK +150MB). 실린 것이 있으면 그것을 먼저 쓴다. **이렇게 지은 APK 는 남에게 주지 않는다.**
 
 | 막힌 것 | 푼 방법 (`python/claude_cli.py`) |
 |---|---|
 | npm 판도 이제 네이티브(Bun) 실행 파일뿐이고 musl·glibc 용이다 | Alpine 의 musl 로더(`libldmusl.so`)로 띄운다 |
-| 앱은 제 데이터 폴더의 파일을 exec 못 한다 (W^X) | 둘 다 APK 네이티브 폴더에 싣는다 (`useLegacyPackaging`) |
+| 앱은 제 데이터 폴더의 파일을 exec 못 한다 (W^X) | 로더만 APK 네이티브 폴더에 싣고(`android/musl/`, `useLegacyPackaging`) 받은 실행 파일은 로더에게 넘긴다 — 로더가 데이터 폴더의 파일을 **매핑**하는 것은 된다 (탭 실측, targetSdk 36) |
 | musl 은 `/etc/resolv.conf` 가 없어 이름을 못 푼다 | `HTTPS_PROXY` = 기기 안 CONNECT 프록시 (`connect_proxy.py`, 443 만) |
 | 도구 다리가 `python mcp_stdio.py` 인데 python 실행 파일이 없다 | 같은 `mcp_stdio.handle()` 을 백엔드 `/mcp` (HTTP MCP) 로 |
 
@@ -150,21 +157,23 @@ PeroPix 안드로이드판 (비공식 포크)
 - 소스 코드: https://github.com/parkjaehyeon12354/PeroPix3/tree/android-v3.0.0
 - 함께 담긴 제3자 구성요소와 라이선스: 위 저장소의 android/README.md 「라이선스와 배포 고지」
 - 이 앱은 NovelAI(Anlatan)와 관계없는 비공식 클라이언트입니다. NovelAI 이용약관은 각자 지켜야 합니다.
+- Claude Code(Anthropic)는 포함되어 있지 않습니다. 앱에서 받을 때 Anthropic 공식 배포처에서 직접 받으며, 이용은 Anthropic 약관을 따릅니다.
 - Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
 - This software is based in part on the work of the Independent JPEG Group.
 ```
 
 마지막 두 줄은 영어 그대로 둔다 — FreeType·IJG 라이선스가 **그 문장**을 문서에 넣으라고 정해 두었다.
 
-### ★Claude Code CLI 는 공개 배포판에 넣지 않는다
+### ★Claude Code CLI 는 APK 에 넣지 않는다 — 쓰는 사람이 받는다
 
-`fetch-claude.ps1` 로 받는 Claude Code(`libclaude.so`)는 **Anthropic 독점 소프트웨어**다
-(「© Anthropic PBC. All rights reserved. Use is subject to Anthropic's Commercial Terms of Service.」).
+Claude Code 는 **Anthropic 독점 소프트웨어**다 (패키지의 `LICENSE.md`: 「© Anthropic PBC. All rights reserved.
+Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.」).
 재배포를 허락하는 조항이 없다. 그래서 다음 규칙을 따른다.
 
-- **공개 배포판**: `local.properties` 의 `claude.dir` 를 **빼고** 짓는다. 조수는 API 키 모드(Anthropic·OpenAI·로컬 LLM 등)로 쓴다.
-- **Claude 포함판**: 자기 기기에 깔아 쓰는 데만 쓴다. **올리거나 남에게 주지 않는다.**
-- 함께 실리는 musl 로더(`libldmusl.so`, MIT)도 Claude 포함판에만 들어간다.
+- **공개 배포판**: `local.properties` 의 `claude.dir` 를 **빼고** 짓는다. Claude Code 는 쓰는 사람이 앱의 **받기** 로
+  Anthropic 의 공식 배포처(npm)에서 직접 받는다 — 우리가 나르지 않으므로 재배포가 아니다. 이용은 Anthropic 약관을 따른다.
+- **Claude 포함판**(`claude.dir`): 자기 기기에 깔아 쓰는 데만 쓴다. **올리거나 남에게 주지 않는다.**
+- musl 로더(`libldmusl.so`, MIT)는 **모든 판에** 실린다 — 받은 Claude Code 를 이것으로 띄운다.
 
 ### APK 에 함께 담기는 것
 
@@ -181,6 +190,7 @@ PeroPix 안드로이드판 (비공식 포크)
 | React · React DOM · Zustand | MIT | `react.txt` · `zustand.txt` |
 | Python 3.13 (Chaquopy 대상 런타임, OpenSSL·SQLite·libffi 등 포함) | PSF-2.0 (포함물은 각자) | `python.txt` |
 | Chaquopy (안드로이드 파이썬) | MIT | `chaquopy.txt` |
+| musl 동적 로더 `libldmusl.so` (Alpine musl 1.2.6-r3 의 `ld-musl-aarch64.so.1`, sha256 `53282acc…11793`) | MIT | `musl.txt` · `android/musl/` |
 | ONNX Runtime for Android 1.32.0 | MIT | `onnxruntime.txt` |
 | pydantic-core 2.50.5 · duckdb 2.0.1 (**직접 지은 휠**) | MIT | `pydantic-core.txt` · `duckdb.txt` (짓는 법 `build-pydantic-core.ps1`·`build-duckdb.ps1`). DuckDB 안의 제3자 코드는 DuckDB 소스 `third_party/*` 의 각 라이선스 |
 | fastapi · pydantic · anyio · h11 · wsproto · piexif · annotated-types · annotated-doc · typing-inspection | MIT | dist-info |
@@ -192,7 +202,7 @@ PeroPix 안드로이드판 (비공식 포크)
 | numpy·Pillow 가 쓰는 네이티브 (Chaquopy 판) | OpenBLAS BSD-3 · libjpeg-turbo (IJG·BSD) · FreeType (FTL) · libgfortran (GPLv3 + GCC 런타임 예외) · libc++ (Apache-2.0 + LLVM 예외) | `openblas.txt` · `libjpeg-turbo.txt` · 위 고지 문구 두 줄 |
 
 APK 에 **안 실리고** 쓰는 사람이 받는 것 — 배포자가 따로 고지할 것은 없다:
-태거 모델(SmilingWolf WD EVA02, Apache-2.0) · 태그 굴리기 플러그인과 색인(그 저장소의 조건) · 만화 글꼴(원본 서버).
+Claude Code(Anthropic 약관, 위) · 태거 모델(SmilingWolf WD EVA02, Apache-2.0) · 태그 굴리기 플러그인과 색인(그 저장소의 조건) · 만화 글꼴(원본 서버).
 
 ### 새 판을 낼 때
 

@@ -37,8 +37,10 @@ def peropixAssets = tasks.register("peropixAssets", Sync) {
     }
 }
 
-// ★Claude Code CLI (선택) — `fetch-claude.ps1` 이 받아 둔 자리를 local.properties 의 `claude.dir` 로 알려 주면 싣는다.
-//   네이티브 폴더에 둬야 앱이 exec 할 수 있다 (`python/claude_cli.py` 머리 주석). 388MB 라 저장소에는 안 둔다
+// ★musl 로더(`android/musl/`, Alpine musl 1.2.6-r3, MIT)는 **늘** 싣는다 — Claude Code 를 이것으로 띄운다.
+//   네이티브 폴더의 것만 exec 할 수 있다 (`python/claude_cli.py` 머리 주석).
+// ★Claude Code CLI 자체는 Anthropic 독점이라 **공개 배포판에 싣지 않는다** — 앱이 쓰는 사람의 요청으로 받는다.
+//   개인용으로 APK 에 싣고 싶으면 `fetch-claude.ps1` 이 받아 둔 자리를 local.properties 의 `claude.dir` 로 알려 준다
 def localProps = new Properties()
 def localFile = rootProject.file("local.properties")
 if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
@@ -46,9 +48,9 @@ def claudeDir = localProps["claude.dir"]
 def genJni = layout.buildDirectory.dir("generated/peropix-jni")
 def peropixJni = tasks.register("peropixJni", Sync) {
     into genJni
+    from("$repo/android/musl/ld-musl-aarch64.so.1") { into "arm64-v8a"; rename { "libldmusl.so" } }
     if (claudeDir) {
         from("$claudeDir/package/claude") { into "arm64-v8a"; rename { "libclaude.so" } }
-        from("$claudeDir/lib/ld-musl-aarch64.so.1") { into "arm64-v8a"; rename { "libldmusl.so" } }
     }
 }
 
